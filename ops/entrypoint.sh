@@ -7,5 +7,6 @@ if [ ! -w /data ]; then
 fi
 
 python manage.py check
+python manage.py ensure_bureau
 
 exec "$@"

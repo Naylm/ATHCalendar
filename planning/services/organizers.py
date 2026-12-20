@@ -136,11 +136,6 @@ def get_organizer(organizer_id) -> Organizer:
         raise NotFound("Pseudo introuvable.") from None
 
 
-def create_organizer(name, *, actor: Actor):
-    _require_bureau(actor)
-    return get_or_create_organizer(name, actor=actor)
-
-
 def rename_organizer(organizer_id, *, actor: Actor, name):
     organizer = get_organizer(organizer_id)
     _require_bureau(actor)

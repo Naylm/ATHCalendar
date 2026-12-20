@@ -29,7 +29,3 @@ def hit(*, category, key, limit, window_seconds):
         bucket.count += 1
         bucket.save(update_fields=["count"])
         return True
-
-
-def cleanup(older_than):
-    return RateLimitBucket.objects.filter(window_start__lt=older_than).delete()

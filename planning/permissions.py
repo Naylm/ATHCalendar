@@ -48,25 +48,6 @@ def bureau_page(view):
     return never_cache(wrapper)
 
 
-def bureau_api(view):
-    @functools.wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if not is_bureau(request.user):
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": "Accès réservé au Bureau.",
-                        "fields": {},
-                    }
-                },
-                status=403,
-            )
-        return view(request, *args, **kwargs)
-
-    return wrapper
-
-
 def service_errors(view):
     @functools.wraps(view)
     def wrapper(request, *args, **kwargs):

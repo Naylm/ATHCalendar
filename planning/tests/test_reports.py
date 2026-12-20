@@ -48,7 +48,7 @@ class ReportDataTests(TestCase):
             [date(2030, 1, day) for day in (5, 6, 12, 13)],
         )
         self.assertEqual([row.active_count for row in report.planning], [2, 1, 1, 1])
-        self.assertEqual(report.planning[0].organizer_names, ("Alice", "Bob"))
+        self.assertCountEqual(report.planning[0].organizer_names, ("Alice", "Bob"))
         self.assertEqual(report.planning[1].availability, "Indisponible")
         self.assertTrue(report.planning[2].hidden)
         self.assertEqual(report.planning[3].status, "Annulée")

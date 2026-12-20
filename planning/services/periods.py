@@ -669,15 +669,6 @@ def set_date_visibility(
         )
 
 
-def set_default_min_organizers(value, *, actor: Actor):
-    _require_bureau(actor)
-    value = require_int(value, "Minimum par défaut", minimum=1, field="min")
-    settings = SiteSettings.get()
-    settings.default_min_organizers = value
-    settings.save(update_fields=["default_min_organizers"])
-    return settings
-
-
 def update_settings(*, actor: Actor, site_name, default_min_organizers, default_capacity):
     _require_bureau(actor)
     site_name = require_str(site_name, "Le nom du site", min_len=1, max_len=120, field="site_name")

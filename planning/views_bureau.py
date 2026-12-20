@@ -25,7 +25,7 @@ from .models import (
 )
 from .permissions import actor_for_request, bureau_page, is_bureau
 from .services import events as event_services
-from .services import period_deletion
+from .services import period_deletion, rate_limits
 from .services import periods as period_services
 from .services import registrations as registration_services
 from .services import types as type_services
@@ -46,8 +46,6 @@ def bureau_login(request):
         return redirect("/bureau/")
     form = forms.LoginForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        from .services import rate_limits
-
         allowed = rate_limits.hit(
             category="bureau_login",
             key=source_key(getattr(request, "source_ip", "")),

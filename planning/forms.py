@@ -1,5 +1,4 @@
 import json
-import re
 import uuid
 
 from django import forms
@@ -105,18 +104,6 @@ class AvailabilityForm(forms.Form):
     expected_version = forms.IntegerField(min_value=1)
 
 
-class OrganizerNameForm(forms.Form):
-    name = forms.CharField(label="Pseudo", min_length=2, max_length=40)
-
-
-class MergeForm(forms.Form):
-    source = forms.UUIDField(label="Source")
-    target = forms.UUIDField(label="Cible")
-
-
-COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-
-
 class GameTypeForm(forms.Form):
     name = forms.CharField(label="Nom", max_length=120)
     code = forms.CharField(
@@ -196,18 +183,6 @@ class BureauRegistrationForm(forms.Form):
         ],
     )
     note = forms.CharField(label="Note", max_length=500, required=False)
-
-
-class PeriodFinalizeForm(forms.Form):
-    keep_event_ids = forms.MultipleChoiceField(required=False)
-    expected_revision = forms.IntegerField(min_value=0)
-    confirm_close = forms.BooleanField(required=True, label="Confirmer la clôture")
-
-    def __init__(self, *args, candidates=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["keep_event_ids"].choices = [
-            (str(event.pk), str(event.pk)) for event in candidates or []
-        ]
 
 
 class DateCleanupFilterForm(forms.Form):

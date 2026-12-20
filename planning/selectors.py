@@ -51,15 +51,6 @@ def active_count(event):
     return event.registrations.filter(state=Registration.State.ACTIVE).count()
 
 
-def fill_state(event):
-    count = active_count(event)
-    if count == 0:
-        return "none"
-    if count < event.min_organizers:
-        return "needs_more"
-    return "sufficient"
-
-
 def period_events(period):
     return (
         period.events.annotate(

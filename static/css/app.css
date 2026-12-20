@@ -572,35 +572,6 @@ form p input, form p select, form p textarea { width: 100%; }
 .message.warning { background: #3a3226; color: var(--warning-text); border-color: var(--accent); }
 .message.success { background: #2c3328; color: var(--success-text); border-color: #6b7c4a; }
 
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  margin: 12px 0;
-}
-.calendar-grid .dow { text-align: center; font-weight: 600; font-size: 0.8rem; color: var(--muted); padding: 4px 0; }
-.cal-day {
-  min-height: 56px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 4px;
-  font-size: 0.8rem;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-  text-align: left;
-}
-.cal-day.empty { background: transparent; border: none; cursor: default; }
-.cal-day .count { display: block; font-weight: 600; }
-.cal-day.cancelled { border-style: dashed; opacity: 0.6; }
-.cal-day.needs_more { border-color: var(--primary); }
-.cal-day.sufficient { border-color: #6b7c4a; }
-.cal-day.closed .flag, .cal-day.cancelled .flag { color: var(--danger-text); font-size: 0.7rem; display: block; }
-.cal-day.today { border-color: var(--primary); border-width: 2px; }
-.cal-day.selected { outline: 2px solid var(--primary); }
-.cal-month-nav { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
-.cal-month-nav strong { text-transform: capitalize; }
-
 .month-group { margin: 14px 0; }
 .month-navigation {
   display: grid;

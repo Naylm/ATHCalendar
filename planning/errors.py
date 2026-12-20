@@ -11,14 +11,6 @@ class ServiceError(Exception):
         if status is not None:
             self.status = status
 
-    def as_dict(self):
-        return {
-            "code": self.code,
-            "message": self.message,
-            "status": self.status,
-            "fields": self.fields,
-        }
-
 
 class ValidationFailed(ServiceError):
     code = "invalid"

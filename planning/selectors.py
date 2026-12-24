@@ -1,4 +1,5 @@
 import itertools
+from collections import Counter
 from datetime import timedelta
 
 from django.db.models import Count, F, Prefetch, Q
@@ -71,6 +72,31 @@ def period_events(period):
         )
         .order_by("date")
     )
+
+
+def bureau_periods(*, today=None):
+    """Périodes avec leur nombre de dates et de dates à venir encore à compléter."""
+    today = today or paris_today()
+    short = (
+        Event.objects.filter(
+            status=Event.Status.SCHEDULED,
+            availability=Event.Availability.AVAILABLE,
+            is_hidden=False,
+            date__gte=today,
+        )
+        .annotate(
+            active=Count(
+                "registrations",
+                filter=Q(registrations__state=Registration.State.ACTIVE),
+            )
+        )
+        .filter(active__lt=F("min_organizers"))
+    )
+    understaffed = Counter(short.values_list("period_id", flat=True))
+    periods = list(Period.objects.annotate(event_count=Count("events")).order_by("start_date"))
+    for period in periods:
+        period.understaffed = 0 if period.is_archived else understaffed[period.pk]
+    return periods
 
 
 BUREAU_STAFFING_FILTERS = (
@@ -223,6 +249,7 @@ def event_payload(event, today=None):
         "is_archived": is_archived,
         "interactive": interactive,
         "active_count": count,
+        "is_full": bool(event.capacity) and count >= event.capacity,
         "fill": fill,
         "organizers": regs,
     }
@@ -246,6 +273,18 @@ def public_organizers():
     return Organizer.objects.filter(is_active=True, merged_into__isnull=True).order_by("name")
 
 
+def mark_weekends(events):
+    """`weekend_start` : la date ouvre un nouveau groupe (samedi + dimanche accolés)."""
+    previous = None
+    for event in events:
+        event.weekend_start = previous is not None and not (
+            previous.date.weekday() == 5
+            and event.date.weekday() == 6
+            and event.date - previous.date == timedelta(days=1)
+        )
+        previous = event
+
+
 def planning_context(period, filtre=None):
     events, filtre = filtered_events(period, filtre)
     events = list(events)
@@ -259,14 +298,7 @@ def planning_context(period, filtre=None):
         )
     ]
     for month in months:
-        previous = None
-        for event in month["events"]:
-            event.weekend_start = previous is not None and not (
-                previous.date.weekday() == 5
-                and event.date.weekday() == 6
-                and event.date - previous.date == timedelta(days=1)
-            )
-            previous = event
+        mark_weekends(month["events"])
     return {
         "period": period,
         "months": months,

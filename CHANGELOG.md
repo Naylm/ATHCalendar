@@ -1,5 +1,32 @@
 # Journal des versions
 
+## 0.4.0
+
+Refonte ergonomique ; aucune donnée ni migration n'est concernée.
+
+Pour les bénévoles :
+
+- Le nom et le niveau ne se donnent qu'une fois : l'appareil les retient,
+  puis « Je participe » suffit pour chaque date (« Me retirer » pour annuler).
+  Toujours sans mot de passe, et « Changer » permet de passer à un autre nom.
+- Le type, la note, l'ajout et le retrait d'une autre personne sont rangés
+  derrière « Modifier » sur chaque date. Les droits sont inchangés.
+- Trois vues : « Toutes », « À compléter » et « Mes dates ».
+- Le changement de mois par glissement du doigt n'est plus interrompu par le
+  défilement du navigateur.
+
+Pour le Bureau :
+
+- Menu unique Périodes / Types / Réglages ; mot de passe et export JSON sont
+  dans Réglages.
+- La disponibilité d'une date s'enregistre dès le choix, sans rechargement.
+- Une personne s'inscrit en tapant son nom, même nouvelle ; chaque inscription
+  se corrige sur sa ligne et sa note est conservée lors d'un retrait.
+- Nouvelle période : un semestre en un clic, week-ends affichés aussitôt.
+- Le nombre de dates « à compléter » ne compte plus que les dates à venir,
+  visibles et ouvertes.
+- Chaque action affiche une confirmation ou une erreur précise.
+
 ## 0.3.0
 
 - À l'inscription, chacun peut se qualifier : « Organisateur » (trois

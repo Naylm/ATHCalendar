@@ -92,19 +92,22 @@ class Release020Tests(unittest.TestCase):
                 expect(page).to_have_url(server.url + "/bureau/")
                 page.get_by_role("link", name="Gérer", exact=True).first.click()
                 first_form = page.locator(".availability-form").first
-                first_form.locator("select").select_option("available")
-                first_form.get_by_role("button", name="Enregistrer", exact=True).click()
+                # Enregistré dès le choix, sans bouton ni rechargement.
+                with expect_ok_response(page, "POST", "/bureau/dates/"):
+                    first_form.locator("select").select_option("available")
+                page.reload()
                 expect(page.locator(".availability-form").first.locator("select")).to_have_value(
                     "available"
                 )
                 check_no_horizontal_overflow(page)
 
                 page.get_by_role("link", name="Types", exact=True).click()
-                form = page.locator("form.inline-form").filter(
+                form = page.locator(".type-edit").filter(
                     has=page.locator('input[name="name"][value="Flex"]')
                 )
+                form.locator("summary").click()
                 form.get_by_label("Ardoise", exact=True).check()
-                form.get_by_role("button", name="Modifier", exact=True).click()
+                form.get_by_role("button", name="Enregistrer", exact=True).click()
                 check_no_horizontal_overflow(page)
                 page.screenshot(path=str(SCREENSHOT_DIR / "release020-color-picker.png"))
                 page.goto(server.url)
@@ -128,14 +131,14 @@ class Release020Tests(unittest.TestCase):
                 page.get_by_role("link", name="Gérer", exact=True).first.click()
                 options_summary = page.get_by_text("Options", exact=True)
                 list_pos = page.evaluate(
-                    "document.querySelector('details.card')"
+                    "document.querySelector('.toolbar')"
                     ".compareDocumentPosition(document.querySelector('.event-list'))"
                 )
                 assert list_pos & 4, "Options doit précéder la liste des dates"
                 expect(options_summary).to_be_visible()
                 box = options_summary.bounding_box()
                 assert box["y"] < 844, box
-                options_summary.click()
+                page.get_by_text("Exporter", exact=True).click()
                 with page.expect_download() as download:
                     page.get_by_role("link", name="Tableau Excel", exact=True).click()
                 assert download.value.suggested_filename.endswith(".xlsx")

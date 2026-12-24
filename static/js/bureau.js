@@ -18,130 +18,93 @@
     sync();
   }
 
-  var batchForm = document.getElementById("batch-form");
-  if (batchForm) {
-    batchForm.addEventListener("submit", function () {
-      var versions = {};
-      batchForm.querySelectorAll("input[name='event_ids']:checked")
-        .forEach(function (box) {
-          versions[box.value] = parseInt(box.dataset.version, 10);
-        });
-      var field = document.getElementById("id_versions_json");
-      if (field) field.value = JSON.stringify(versions);
+  // Visibilité et disponibilité : enregistrées dès le changement, sans recharger.
+  // Une seule écriture à la fois, car chacune fait avancer la révision commune.
+  var pending = false;
+
+  function setValue(row, name, value) {
+    row.querySelectorAll("input[name='" + name + "']").forEach(function (field) {
+      field.value = value;
     });
   }
 
-  var visibilityForms = document.querySelectorAll(".visibility-form");
-  if (visibilityForms.length) {
-    var pending = false;
-    function revisionFields() {
-      return document.querySelectorAll(
-        ".visibility-form input[name='expected_revision']"
-      );
+  function applyState(row, data) {
+    var ev = data.event;
+    row.querySelector("input[name='visible']").checked = !ev.is_hidden;
+    row.classList.toggle("is-hidden", ev.is_hidden);
+    row.querySelector(".visibility-status").hidden = !ev.is_hidden;
+    var select = row.querySelector("select[name='availability']");
+    select.value = select.dataset.state = ev.availability;
+    setValue(row, "expected_version", ev.version);
+    if (typeof data.revision === "number") {
+      setValue(document, "expected_revision", data.revision);
     }
-    function rowOf(form) {
-      return form.closest(".bureau-event");
+  }
+
+  function setMsg(row, text) {
+    var msg = row.querySelector(".visibility-msg");
+    msg.textContent = text;
+    msg.hidden = !text;
+  }
+
+  function autosave(form, control, revert) {
+    var row = form.closest(".bureau-event");
+    if (pending) {
+      revert();
+      return;
     }
-    function applyState(form, data) {
-      var row = rowOf(form);
-      var box = form.querySelector("input[name='visible']");
-      var ev = data.event;
-      box.checked = !ev.is_hidden;
-      row.classList.toggle("is-hidden", ev.is_hidden);
-      var masked = row.querySelector(".visibility-status");
-      if (masked) masked.hidden = !ev.is_hidden;
-      form.querySelector("input[name='expected_version']").value = ev.version;
-      if (typeof data.revision === "number") {
-        revisionFields().forEach(function (field) {
-          field.value = data.revision;
-        });
-      }
-    }
-    function setMsg(form, text) {
-      var msg = form.querySelector(".visibility-msg");
-      if (!msg) return;
-      if (text) {
-        msg.textContent = text;
-        msg.hidden = false;
-      } else {
-        msg.textContent = "";
-        msg.hidden = true;
-      }
-    }
-    function setLocked(locked) {
-      visibilityForms.forEach(function (form) {
-        var box = form.querySelector("input[name='visible']");
-        if (box && !box.dataset.archived) box.disabled = locked;
-        form.setAttribute("aria-busy", locked ? "true" : "false");
-      });
-    }
-    visibilityForms.forEach(function (form) {
-      var box = form.querySelector("input[name='visible']");
-      if (!box) return;
-      if (box.disabled) box.dataset.archived = "1";
-      box.addEventListener("change", function () {
-        if (pending) {
-          box.checked = !box.checked;
-          return;
+    var body = new FormData(form);
+    var controls = document.querySelectorAll(
+      ".visibility-form input[name='visible'], .availability-form select"
+    );
+    pending = true;
+    controls.forEach(function (c) { c.disabled = true; });
+    setMsg(row, "");
+    fetch(form.getAttribute("action") || window.location.pathname, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      body: body,
+    }).then(function (response) {
+      if (response.redirected) throw { message: "Reconnectez-vous au Bureau." };
+      return response.json().then(function (data) {
+        if (data.event) applyState(row, data);
+        else revert();
+        if (response.ok) {
+          window.ath.toast("Enregistré");
+        } else {
+          setMsg(row, (data.error && data.error.message) ||
+            "Impossible de modifier la date. Réessayez.");
         }
-        var desired = box.checked;
-        var previous = !desired;
-        var body = new FormData(form);
-        pending = true;
-        setLocked(true);
-        setMsg(form, "");
-        fetch(form.getAttribute("action") || window.location.pathname, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { Accept: "application/json" },
-          body: body,
-        })
-          .then(function (response) {
-            if (response.redirected) {
-              setMsg(form, "Reconnectez-vous au Bureau.");
-              box.checked = previous;
-              return null;
-            }
-            return response
-              .json()
-              .then(function (data) {
-                return { response: response, data: data };
-              })
-              .catch(function () {
-                box.checked = previous;
-                setMsg(form, "Actualisez la page avant de réessayer.");
-                return null;
-              });
-          })
-          .then(function (result) {
-            if (!result) return;
-            var data = result.data;
-            if (result.response.ok && data.event) {
-              applyState(form, data);
-              setMsg(form, "");
-            } else if (data.event) {
-              applyState(form, data);
-              setMsg(form, data.error && data.error.message
-                ? data.error.message
-                : "La date a été modifiée entre-temps.");
-            } else {
-              box.checked = previous;
-              setMsg(form, data.error && data.error.message
-                ? data.error.message
-                : "Impossible de modifier la date. Réessayez.");
-            }
-          })
-          .catch(function () {
-            box.checked = previous;
-            setMsg(form, "Impossible de modifier la date. Réessayez.");
-          })
-          .finally(function () {
-            pending = false;
-            setLocked(false);
-          });
+      }, function () {
+        throw { message: "Actualisez la page avant de réessayer." };
       });
+    }).catch(function (err) {
+      revert();
+      setMsg(row, err instanceof Error || !err.message
+        ? "Impossible de modifier la date. Réessayez." : err.message);
+    }).finally(function () {
+      pending = false;
+      controls.forEach(function (c) { c.disabled = false; });
+      control.focus({ preventScroll: true });
     });
   }
+
+  document.querySelectorAll(".visibility-form").forEach(function (form) {
+    var box = form.querySelector("input[name='visible']");
+    box.addEventListener("change", function () {
+      var previous = !box.checked;
+      autosave(form, box, function () { box.checked = previous; });
+    });
+  });
+
+  document.querySelectorAll(".availability-form[data-autosave]").forEach(function (form) {
+    var select = form.querySelector("select");
+    form.querySelector("button").hidden = true;
+    select.addEventListener("change", function () {
+      autosave(form, select, function () { select.value = select.dataset.state; });
+    });
+  });
 
   var autoFilter = document.querySelector("form[data-auto-filter]");
   if (autoFilter) {

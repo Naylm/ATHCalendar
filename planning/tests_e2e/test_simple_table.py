@@ -35,12 +35,12 @@ class SimpleTableTests(unittest.TestCase):
             )
             yield server
 
-    def _page(self, pw, server, width, height):
+    def _page(self, pw, server, width, height, panels=True):
         browser = pw.chromium.launch()
         context = browser.new_context(viewport={"width": width, "height": height})
-        tracked = TrackedPage(context.new_page())
+        tracked = TrackedPage(context.new_page(), panels=panels)
         tracked.page.goto(server.url + "/")
-        tracked.page.wait_for_selector(".name-registration-form", timeout=8000)
+        tracked.page.wait_for_selector(".event-card", timeout=8000)
         return browser, tracked
 
     def _seed_names_and_type(self, server, event_id, names=("Test", "Test2", "Test3")):
@@ -57,34 +57,12 @@ class SimpleTableTests(unittest.TestCase):
             " game_type_id=str(GameType.objects.get(name='Flex').pk))\n"
         )
 
-    def _assert_grid_masked(self, page):
-        styles = page.evaluate(
-            """() => { const b = getComputedStyle(document.body);
-                const c = getComputedStyle(document.querySelector('.content'));
-                return { bodyImg: b.backgroundImage, bodySize: b.backgroundSize,
-                    bodyColor: b.backgroundColor, contentImg: c.backgroundImage,
-                    contentColor: c.backgroundColor }; }"""
-        )
-        assert "linear-gradient" in styles["bodyImg"], styles
-        assert styles["bodySize"].startswith("72px 72px"), styles
-        assert styles["contentImg"] == "none", styles
-        assert styles["contentColor"] == styles["bodyColor"], styles
-        assert styles["contentColor"] != "rgba(0, 0, 0, 0)", styles
-
-    def _column_xs(self, page):
-        return page.evaluate(
-            """[...document.querySelectorAll('.planning-columns > span')]
-            .map(el => el.getBoundingClientRect().x)"""
-        )
-
-    def test_spreadsheet_layout_viewports(self):
+    def test_compact_cards_viewports(self):
         with self._server() as server, browser_tests()() as pw:
-            event_id = server.query(
-                "from planning.models import Event;print(Event.objects.order_by('date')[0].pk)"
-            )
-            cancelled_id = server.query(
-                "from planning.models import Event;print(Event.objects.order_by('date')[1].pk)"
-            )
+            event_id, cancelled_id = server.query(
+                "from planning.models import Event;"
+                "print(*[e.pk for e in Event.objects.order_by('date')[:2]])"
+            ).split()
             self._seed_names_and_type(server, event_id)
             server.seed(
                 "from planning.services import events\n"
@@ -92,97 +70,47 @@ class SimpleTableTests(unittest.TestCase):
                 f"e = events.cancel_event('{cancelled_id}', actor=Actor.bureau())\n"
             )
             for width, height in VIEWPORTS:
-                browser, tracked = self._page(pw, server, width, height)
+                browser, tracked = self._page(pw, server, width, height, panels=False)
                 page = tracked.page
                 check_no_horizontal_overflow(page)
-                header = page.locator(".planning-columns")
                 row = page.locator(f"#date-{event_id}")
-                date_cell = row.locator(".event-date-cell").bounding_box()
-                organizers = row.locator(".event-organizers").bounding_box()
-                type_control = row.locator(".event-type-select").bounding_box()
+                # Au repos : seulement l'essentiel, les outils sont derrière « Modifier ».
+                for shown in (".type-view", ".event-names", ".join-btn", ".edit-toggle"):
+                    assert row.locator(shown).is_visible(), (width, shown)
+                for tool in (
+                    ".event-type-select",
+                    ".name-registration-form",
+                    ".event-note-form",
+                    ".remove-registration >> nth=0",
+                ):
+                    assert not row.locator(tool).is_visible(), (width, tool)
+                row_box = row.bounding_box()
+                when = row.locator(".event-when").bounding_box()
+                people = row.locator(".event-names").bounding_box()
+                join = row.locator(".join-btn").bounding_box()
                 if width >= 720:
-                    assert header.is_visible()
-                    labels = page.evaluate(
-                        "[...document.querySelectorAll('.planning-columns > span')]"
-                        ".map(el => el.textContent.trim())"
-                    )
-                    assert labels == ["Date", "Organisateurs", "Type"], labels
-                    cols = self._column_xs(page)
-                    assert len(cols) == 3
-                    for box, x in zip((date_cell, organizers, type_control), cols, strict=False):
-                        assert abs(box["x"] - x) <= 2, (width, box["x"], x)
-                    cancelled_row = page.locator(f"#date-{cancelled_id}")
-                    assert cancelled_row.locator(
-                        ".event-lock-status", has_text="Annulée"
-                    ).is_visible()
-                    cancelled_tag = cancelled_row.locator(".event-when > .tag")
-                    assert cancelled_tag.is_visible()
-                    tag_x = cancelled_tag.bounding_box()["x"]
-                    assert abs(tag_x - cols[2]) <= 2, (width, tag_x, cols[2])
+                    # Trois colonnes : date, personnes, actions.
+                    assert when["x"] + when["width"] <= people["x"] + 1, (width, when, people)
+                    assert people["x"] + people["width"] <= join["x"] + 1, (width, people, join)
                 else:
-                    assert not header.is_visible()
-                    row_box = row.bounding_box()
-                    assert abs(organizers["x"] - row_box["x"]) <= 2, (
-                        width,
-                        organizers,
-                        row_box,
-                    )
-                    assert organizers["width"] >= row_box["width"] - 14, (
-                        width,
-                        organizers,
-                        row_box,
-                    )
-                    line1_bottom = max(
-                        date_cell["y"] + date_cell["height"],
-                        type_control["y"] + type_control["height"],
-                    )
-                    assert organizers["y"] >= line1_bottom - 1, (
-                        width,
-                        organizers,
-                        date_cell,
-                        type_control,
-                    )
-                    empty_row = page.locator(f"#date-{cancelled_id}")
-                    empty_org = empty_row.locator(".event-organizers").bounding_box()
-                    empty_tag = empty_row.locator(".event-when > .tag").bounding_box()
-                    empty_date = empty_row.locator(".event-date-cell").bounding_box()
-                    assert empty_org["x"] > empty_date["x"], (
-                        width,
-                        empty_org,
-                        empty_date,
-                    )
-                    assert empty_tag["x"] > empty_org["x"], (
-                        width,
-                        empty_tag,
-                        empty_org,
-                    )
-                style = row.evaluate(
-                    """el => { const s = getComputedStyle(el); return {
-                        bg: s.backgroundColor, radius: s.borderRadius,
-                        left: s.borderLeftWidth, top: s.borderTopWidth,
-                        bottom: s.borderBottomWidth }; }"""
-                )
-                assert style["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), style
-                assert style["radius"] == "0px", style
-                assert style["left"] == "0px" and style["top"] == "0px", style
-                assert style["bottom"] == "1px", style
+                    assert people["y"] >= when["y"] + when["height"] - 1, (width, when, people)
+                    assert join["y"] >= people["y"] + people["height"] - 1, (width, people, join)
+                    assert join["width"] >= row_box["width"] / 2, (width, join)
+                    assert join["height"] >= 44, (width, join)
                 font = row.locator(".organizer-name").first.evaluate(
                     "el => parseFloat(getComputedStyle(el).fontSize)"
                 )
                 assert font >= 15, (width, font)
-                input_el = row.locator(".name-registration-form input[name=name]")
-                assert input_el.get_attribute("placeholder") == "Nom"
-                button = row.locator(".name-registration-form button[type=submit]")
-                assert button.get_attribute("aria-label") == "Ajouter votre nom"
-                if width < 960:
-                    for href in ("/", "/bureau/"):
-                        link = page.locator(f".top-nav a[href='{href}']")
-                        assert link.is_visible()
-                        assert link.bounding_box()["height"] >= 44
-                page.screenshot(
-                    path=str(SCREENSHOT_DIR / f"spreadsheet-simple-{width}.png"),
-                    full_page=False,
-                )
+                cancelled = page.locator(f"#date-{cancelled_id}")
+                expect(cancelled.locator(".event-lock-status")).to_have_text("Annulée")
+                assert cancelled.locator("button").count() == 0
+                page.screenshot(path=str(SCREENSHOT_DIR / f"compact-cards-{width}.png"))
+                row.locator(".edit-toggle").click()
+                for tool in (".event-type-select", ".name-registration-form", ".event-note-form"):
+                    assert row.locator(tool).is_visible(), (width, tool)
+                assert not row.locator(".join-btn").is_visible()
+                check_no_horizontal_overflow(page)
+                page.screenshot(path=str(SCREENSHOT_DIR / f"edit-panel-{width}.png"))
                 tracked.assert_clean()
                 browser.close()
 
@@ -217,12 +145,6 @@ class SimpleTableTests(unittest.TestCase):
                 assert pair_gap <= 2, (width, pair_gap)
                 weekend_gap = nxt_box["y"] - (sun_box["y"] + sun_box["height"])
                 assert weekend_gap >= 12, (width, weekend_gap)
-                style = nxt.evaluate(
-                    """el => { const s = getComputedStyle(el); return {
-                        w: parseFloat(s.borderTopWidth), c: s.borderTopColor }; }"""
-                )
-                assert style["w"] >= 2, (width, style)
-                assert style["c"] not in ("rgba(0, 0, 0, 0)", "transparent"), style
                 assert "weekend-start" in (nxt.get_attribute("class") or "")
                 assert "weekend-start" not in (sun.get_attribute("class") or "")
                 page.screenshot(
@@ -294,13 +216,11 @@ class SimpleTableTests(unittest.TestCase):
                 page = tracked.page
                 page.goto(server.url + "/")
                 page.wait_for_selector(".organizer-name", timeout=8000)
-                self._assert_grid_masked(page)
                 check_no_horizontal_overflow(page)
                 row = page.locator(f"#date-{event_id}")
                 names = row.locator(".organizer-name")
                 assert names.count() == 2
                 boxes = [names.nth(i).bounding_box() for i in range(2)]
-                assert abs(boxes[0]["y"] - boxes[1]["y"]) <= 1, (width, boxes)
                 row_box = row.bounding_box()
                 for box in boxes:
                     assert box["x"] >= row_box["x"], (width, box)
@@ -330,7 +250,6 @@ class SimpleTableTests(unittest.TestCase):
                 tracked.assert_clean()
                 browser.close()
             browser, tracked = self._page(pw, server, 1440, 900)
-            self._assert_grid_masked(tracked.page)
             tracked.page.screenshot(
                 path=str(SCREENSHOT_DIR / "desktop-names-1440.png"), full_page=False
             )
@@ -350,12 +269,6 @@ class SimpleTableTests(unittest.TestCase):
             page.wait_for_selector(".name-registration-form", timeout=8000)
             row = page.locator(f"#date-{event_id}")
             input_el = row.locator(".name-registration-form input[name=name]")
-            date_cell = row.locator(".event-date-cell").bounding_box()
-            org_box = row.locator(".event-organizers").bounding_box()
-            assert org_box["y"] < date_cell["y"] + date_cell["height"], (
-                org_box,
-                date_cell,
-            )
             input_el.fill("Solo")
             input_el.press("Enter")
             expect(row.locator(".organizer-name")).to_have_count(1, timeout=8000)
@@ -376,7 +289,7 @@ class SimpleTableTests(unittest.TestCase):
             expect(row.locator(".organizer-name")).to_have_count(0, timeout=8000)
             org_box = row.locator(".event-organizers").bounding_box()
             date_cell = row.locator(".event-date-cell").bounding_box()
-            assert org_box["y"] < date_cell["y"] + date_cell["height"], (
+            assert org_box["y"] >= date_cell["y"] + date_cell["height"] - 1, (
                 org_box,
                 date_cell,
             )

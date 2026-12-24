@@ -1,76 +1,90 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
-<p class="muted period-back"><a class="muted" href="/bureau/">← Périodes</a></p>
+<a class="back-link" href="/bureau/">← Périodes</a>
 <h1>{{ period.label }} {% if period.is_archived %}<span class="tag tag-muted">Archivée</span>{% endif %}</h1>
-<details class="card">
-  <summary>Options</summary>
-  <p class="inline-actions">
-    <a class="btn" href="/bureau/exports/periode/{{ period.pk }}.xlsx">Tableau Excel</a>
-    <a class="btn" href="/bureau/exports/periode/{{ period.pk }}/imprimer/" target="_blank" rel="noopener">Tableau imprimable</a>
-    <a class="btn" href="/bureau/exports/periode/{{ period.pk }}.csv">Export CSV</a>
-  </p>
-  <form method="post" class="inline-actions">
-    {% csrf_token %}
-    <button type="submit" name="action" value="set_active" class="btn" {% if period.is_archived %}disabled{% endif %}>Définir active</button>
-    {% if period.is_archived %}
-    <button type="submit" name="action" value="reopen" class="btn">Rouvrir la période</button>
-    {% else %}
-    <button type="submit" name="action" value="archive" class="btn btn-danger" data-confirm="Archiver cette période ? Elle deviendra en lecture seule.">Archiver</button>
-    {% endif %}
-  </form>
-  <p class="inline-actions">
-    <a class="btn btn-danger" href="/bureau/periodes/{{ period.pk }}/supprimer/">Supprimer la période</a>
-  </p>
-  {% if missing_dates %}
-  <details>
-    <summary>Compléter les week-ends manquants ({{ missing_dates|length }})</summary>
-    <form method="post">
-      {% csrf_token %}
-      <ul class="preview-list">
-        {% for day in missing_dates %}
-        <li><label><input type="checkbox" name="missing_dates" value="{{ day|date:'Y-m-d' }}" checked> {{ day|date:'l j F Y' }}</label></li>
-        {% endfor %}
-      </ul>
-      <button type="submit" name="action" value="generate_missing" class="btn">Créer les dates cochées</button>
-    </form>
-  </details>
-  {% endif %}
+<p class="page-sub">Du {{ period.start_date|date:'j F Y' }} au {{ period.end_date|date:'j F Y' }}</p>
+{% if period.is_archived %}<p class="muted">Période archivée — lecture seule. Rouvrez-la depuis Options pour la corriger.</p>{% endif %}
+<div class="toolbar">
   {% if not period.is_archived %}
-  <details>
-    <summary>Ajouter une date en semaine</summary>
-    <form method="post" action="/bureau/periodes/{{ period.pk }}/dates/nouvelle/">
+  <details name="toolbar">
+    <summary>Ajouter une date</summary>
+    <form method="post" action="/bureau/periodes/{{ period.pk }}/dates/nouvelle/" class="card">
       {% csrf_token %}
-      {{ event_form.as_p }}
+      <div class="fields">{% include "bureau/_event_fields.html" with form=event_form %}</div>
       <button type="submit" class="btn btn-primary">Ajouter</button>
     </form>
   </details>
-  <form method="post" class="period-edit">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    {{ form.expected_version }}
-    {{ form.label.errors }}
-    <p><label for="id_label">Libellé</label>{{ form.label }}</p>
-    {{ form.start_date.errors }}
-    <p><label for="id_start_date">Début</label>{{ form.start_date }}</p>
-    {{ form.end_date.errors }}
-    <p><label for="id_end_date">Fin</label>{{ form.end_date }}</p>
-    <button type="submit" name="action" value="update" class="btn">Enregistrer les bornes</button>
-  </form>
-  {% else %}
-  <p class="muted">Période archivée — lecture seule. Seule la réouverture permet des corrections.</p>
   {% endif %}
-</details>
-<form method="get" data-auto-filter class="inline-actions">
-  {{ filter_form.staffing.errors }}
+  <details name="toolbar">
+    <summary>Exporter</summary>
+    <div class="card inline-actions">
+      <a class="btn" href="/bureau/exports/periode/{{ period.pk }}.xlsx">Tableau Excel</a>
+      <a class="btn" href="/bureau/exports/periode/{{ period.pk }}/imprimer/" target="_blank" rel="noopener">Tableau imprimable</a>
+      <a class="btn" href="/bureau/exports/periode/{{ period.pk }}.csv">Export CSV</a>
+    </div>
+  </details>
+  <details name="toolbar">
+    <summary>Options</summary>
+    <div class="card">
+      {% if period.is_archived %}
+      <form method="post" class="option-row">
+        {% csrf_token %}
+        <button type="submit" name="action" value="reopen" class="btn">Rouvrir la période</button>
+      </form>
+      {% else %}
+      <form method="post" class="option-row period-edit">
+        {% csrf_token %}
+        {{ form.expected_version }}
+        <div class="fields">
+          <div><label for="id_label">Libellé</label>{{ form.label }}</div>
+          <div><label for="id_start_date">Début</label>{{ form.start_date }}</div>
+          <div><label for="id_end_date">Fin</label>{{ form.end_date }}</div>
+        </div>
+        <button type="submit" name="action" value="update" class="btn">Enregistrer</button>
+      </form>
+      {% if missing_dates %}
+      <form method="post" class="option-row">
+        {% csrf_token %}
+        <p>Week-ends absents du planning ({{ missing_dates|length }})</p>
+        <ul class="preview-list">
+          {% for day in missing_dates %}
+          <li><label><input type="checkbox" name="missing_dates" value="{{ day|date:'Y-m-d' }}" checked> {{ day|date:'l j F Y' }}</label></li>
+          {% endfor %}
+        </ul>
+        <button type="submit" name="action" value="generate_missing" class="btn">Créer les dates cochées</button>
+      </form>
+      {% endif %}
+      <form method="post" class="option-row">
+        {% csrf_token %}
+        <p>Choisir la période que voient les bénévoles à l'ouverture du site.</p>
+        <button type="submit" name="action" value="set_active" class="btn">Afficher au public</button>
+      </form>
+      <form method="post" class="option-row">
+        {% csrf_token %}
+        <p>Période terminée ? L'archiver la passe en lecture seule.</p>
+        <button type="submit" name="action" value="archive" class="btn" data-confirm="Archiver cette période ? Elle deviendra en lecture seule.">Archiver</button>
+      </form>
+      {% endif %}
+      <div class="option-row">
+        <a class="btn btn-danger" href="/bureau/periodes/{{ period.pk }}/supprimer/">Supprimer la période</a>
+      </div>
+    </div>
+  </details>
+</div>
+<form method="get" data-auto-filter class="list-filter">
   <label for="id_staffing">Afficher</label>
   {{ filter_form.staffing }}
   <button type="submit" class="btn" data-filter-submit>Filtrer</button>
+  <p class="muted visibility-legend">Cochée : visible sur le planning.</p>
+  {{ filter_form.staffing.errors }}
 </form>
 {% if selection_form %}{{ selection_form.non_field_errors }}{{ selection_form.event_ids.errors }}{{ selection_form.selection_action.errors }}{{ selection_form.expected_revision.errors }}{{ selection_form.staffing.errors }}{{ selection_form.confirm.errors }}{% endif %}
-<p class="muted visibility-legend">Cochée : visible sur le planning.</p>
+{% regroup events by date|date:'F Y' as months %}
+{% for month in months %}
+<h2 class="month-heading">{{ month.grouper }}</h2>
 <ul class="event-list">
-  {% for event in events %}
-  <li class="card event-card bureau-event {% if event.is_hidden %}is-hidden{% endif %}{% if event.payload.status == 'cancelled' %} is-cancelled{% endif %}">
+  {% for event in month.list %}
+  <li class="card bureau-event{% if event.is_hidden %} is-hidden{% endif %}{% if event.payload.status == 'cancelled' %} is-cancelled{% endif %}{% if event.weekend_start and not forloop.first %} weekend-start{% endif %}">
     <form method="post" class="visibility-form">
       {% csrf_token %}
       <input type="hidden" name="action" value="visibility">
@@ -79,24 +93,25 @@
       <input type="hidden" name="expected_revision" value="{{ expected_revision }}">
       <input type="hidden" name="expected_version" value="{{ event.version }}">
       <div class="event-head">
-        <label class="visibility-toggle"><input type="checkbox" name="visible" value="on" aria-label="Afficher le {{ event.date|date:'l j F Y' }} sur le planning public"{% if not event.is_hidden %} checked{% endif %}{% if period.is_archived %} disabled{% endif %}> <span class="event-date">{{ event.date|date:'l j F Y' }}</span></label>
-        <span class="tag">{{ event.payload.type_label }}</span>
+        <label class="visibility-toggle"><input type="checkbox" name="visible" value="on" aria-label="Afficher le {{ event.date|date:'l j F Y' }} sur le planning public"{% if not event.is_hidden %} checked{% endif %}{% if period.is_archived %} disabled{% endif %}> <span class="event-date">{{ event.date|date:'l j F' }}</span></label>
+        <span class="tag {{ event.payload.type_class }}">{{ event.payload.type_label }}</span>
         {% if event.payload.status == 'cancelled' %}<span class="tag tag-danger">Annulée</span>{% endif %}
         <span class="tag tag-muted visibility-status"{% if not event.is_hidden %} hidden{% endif %}>Masquée</span>
       </div>
-      <p class="muted visibility-msg" role="status" hidden></p>
+      <p class="visibility-msg" role="status" hidden></p>
       <noscript><button type="submit" class="btn">Enregistrer</button></noscript>
     </form>
-    <p class="muted">{% include "planning/_staffing.html" %}{% if event.capacity %} · cap {{ event.capacity }}{% endif %}</p>
-    {% if event.payload.organizers %}
-    <p class="event-names">{% for reg in event.payload.organizers %}<span class="organizer-name"><span class="organizer-label">{{ reg.organizer_name }}</span>{% include "planning/_level_badge.html" with level=reg.experience_level %}</span>{% endfor %}</p>
-    {% endif %}
-    <a href="/bureau/dates/{{ event.pk }}/">Modifier</a>
+    <div class="bureau-people">
+      {% include "planning/_staffing.html" %}{% if event.capacity %}<span class="muted">max. {{ event.capacity }}</span>{% endif %}
+      {% for reg in event.payload.organizers %}<span class="organizer-name"><span class="organizer-label">{{ reg.organizer_name }}</span>{% include "planning/_level_badge.html" with level=reg.experience_level %}</span>{% endfor %}
+      {% if event.public_note %}<span class="event-note">{{ event.public_note }}</span>{% endif %}
+    </div>
     {% include "bureau/_availability.html" with return_to_period=True %}
+    <a class="btn-quiet" href="/bureau/dates/{{ event.pk }}/" aria-label="Modifier le {{ event.date|date:'l j F Y' }}">Modifier</a>
   </li>
-  {% empty %}
-  <li class="card muted">Aucune date correspondante.</li>
   {% endfor %}
 </ul>
-
+{% empty %}
+<p class="card empty-state muted">Aucune date correspondante.</p>
+{% endfor %}
 {% endblock %}

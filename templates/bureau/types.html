@@ -12,37 +12,43 @@
         {% include "bureau/_color_picker.html" with selected_color=field.value color_prefix="new" %}
       {% else %}
         <p>{{ field.label_tag }} {{ field }} {{ field.errors }}
-          {% if field.help_text %}<br><small class="muted">{{ field.help_text }}</small>{% endif %}</p>
+          {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</p>
       {% endif %}
     {% endfor %}
-    <button type="submit" name="action" value="create" class="btn">Ajouter</button>
+    <button type="submit" name="action" value="create" class="btn btn-primary">Ajouter</button>
   </form>
 </details>
 <ul class="event-list">
   {% for t in types %}
-  <li class="card">
-    <div class="event-head">
-      <span class="tag {{ t.color_class }}">{{ t.name }}</span>
-      <code>{{ t.code }}</code>
-      {% if not t.is_active %}<span class="tag tag-muted">Désactivé</span>{% endif %}
+  <li class="card type-row">
+    <div>
+      <div class="event-head">
+        <span class="tag {{ t.color_class }}">{{ t.name }}</span>
+        <code>{{ t.code }}</code>
+        {% if not t.is_active %}<span class="tag tag-muted">Désactivé</span>{% endif %}
+      </div>
+      {% if t.description %}<p class="muted">{{ t.description }}</p>{% endif %}
     </div>
-    <p>{{ t.description }}</p>
-    <form method="post" class="inline-form">
-      {% csrf_token %}
-      <input type="hidden" name="type" value="{{ t.pk }}">
-      <input name="name" value="{{ t.name }}" maxlength="120" aria-label="Nom">
-      {% include "bureau/_color_picker.html" with selected_color=t.color color_prefix=t.pk %}
-      <input name="description" value="{{ t.description }}" aria-label="Description">
-      <button type="submit" name="action" value="edit" class="btn">Modifier</button>
-      {% if t.is_active %}
-      <button type="submit" name="action" value="deactivate" class="btn">Désactiver</button>
-      {% else %}
-      <button type="submit" name="action" value="activate" class="btn">Réactiver</button>
-      {% endif %}
-    </form>
-    <p class="inline-actions">
-      <a class="btn btn-danger" href="/bureau/types/{{ t.pk }}/supprimer/">Supprimer</a>
-    </p>
+    <details class="type-edit">
+      <summary>Modifier</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="type" value="{{ t.pk }}">
+        <p><label for="name-{{ t.pk }}">Nom</label><input id="name-{{ t.pk }}" name="name" value="{{ t.name }}" maxlength="120"></p>
+        <p><label for="description-{{ t.pk }}">Description</label><textarea id="description-{{ t.pk }}" name="description" rows="3">
+{{ t.description }}</textarea></p>
+        {% include "bureau/_color_picker.html" with selected_color=t.color color_prefix=t.pk %}
+        <div class="actions">
+          <button type="submit" name="action" value="edit" class="btn btn-primary">Enregistrer</button>
+          {% if t.is_active %}
+          <button type="submit" name="action" value="deactivate" class="btn">Désactiver</button>
+          {% else %}
+          <button type="submit" name="action" value="activate" class="btn">Réactiver</button>
+          {% endif %}
+          <a class="btn btn-danger" href="/bureau/types/{{ t.pk }}/supprimer/">Supprimer</a>
+        </div>
+      </form>
+    </details>
   </li>
   {% endfor %}
 </ul>

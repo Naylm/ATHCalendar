@@ -223,7 +223,7 @@ class MonthNavigationTests(unittest.TestCase):
             row = page.locator(f"#date-{event_id}")
             with expect_ok_response(page, "PUT", "/registration/"):
                 row.locator("input[name=name]").fill("Loin")
-                row.locator("button[type=submit]").click()
+                row.locator(".name-registration-form button[type=submit]").click()
             expect(row.locator(".event-names")).to_contain_text("Loin", timeout=8000)
             assert self._active_key(page) == active
             flex_id = server.query(
@@ -243,7 +243,7 @@ class MonthNavigationTests(unittest.TestCase):
             browser = pw.chromium.launch()
             ctx_a = browser.new_context(viewport={"width": 1280, "height": 800})
             ctx_b = browser.new_context(viewport={"width": 390, "height": 844})
-            page_a = ctx_a.new_page()
+            page_a = TrackedPage(ctx_a.new_page()).page
             page_b = ctx_b.new_page()
             page_a.goto(server.url + "/")
             page_b.goto(server.url + "/")
@@ -253,7 +253,7 @@ class MonthNavigationTests(unittest.TestCase):
             row_a = page_a.locator(f"#date-{first_id}")
             with expect_ok_response(page_a, "PUT", "/registration/"):
                 row_a.locator("input[name=name]").fill("Alice")
-                row_a.locator("button[type=submit]").click()
+                row_a.locator(".name-registration-form button[type=submit]").click()
             expect(page_b.locator(f"#date-{first_id} .event-names")).to_contain_text(
                 "Alice", timeout=8000
             )
@@ -395,7 +395,7 @@ class MonthNavigationTests(unittest.TestCase):
             assert page.evaluate("window.ath.months.activeKey()") == keys[1]
             row = page.locator(f"#date-{event_id}")
             row.locator("input[name=name]").fill("Webkit")
-            row.locator("button[type=submit]").click()
+            row.locator(".name-registration-form button[type=submit]").click()
             expect(row.locator(".event-names")).to_contain_text("Webkit", timeout=10000)
             assert page.evaluate("window.ath.months.activeKey()") == keys[1]
             browser.close()

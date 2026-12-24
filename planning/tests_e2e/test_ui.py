@@ -127,9 +127,26 @@ def browser_tests():
         return None
 
 
+# Déplie le panneau « Modifier » de chaque date, y compris celles ajoutées ensuite.
+OPEN_PANELS = """
+document.addEventListener("DOMContentLoaded", () => {
+  const list = document.getElementById("event-list");
+  if (!list) return;
+  const open = () => list.querySelectorAll('.edit-toggle[aria-expanded="false"]')
+    .forEach((button) => button.click());
+  open();
+  new MutationObserver(open).observe(list, { childList: true, subtree: true });
+});
+"""
+
+
 class TrackedPage:
-    def __init__(self, page):
+    """Page surveillée ; `panels=False` garde l'affichage compact par défaut du site."""
+
+    def __init__(self, page, panels=True):
         self.page = page
+        if panels:
+            page.add_init_script(OPEN_PANELS)
         self.js_errors = []
         page.on(
             "console",
@@ -141,8 +158,12 @@ class TrackedPage:
             lambda req: self.js_errors.append(f"requestfailed: {req.url}"),
         )
 
-    def assert_clean(self, allow_409=False):
-        bad = [err for err in self.js_errors if not (allow_409 and "409" in err)]
+    def assert_clean(self, allow_409=False, allow_404=False):
+        bad = [
+            err
+            for err in self.js_errors
+            if not (allow_409 and "409" in err) and not (allow_404 and "404" in err)
+        ]
         assert not bad, f"Erreurs navigateur: {bad}"
 
 
@@ -228,8 +249,8 @@ class PublicUiTests(unittest.TestCase):
                     "from planning.models import Registration;print(Registration.objects.count())"
                 )
                 assert created == "1", created
-                assert page.evaluate("document.getElementById('pseudo-modal')") is None
-                assert page.evaluate("document.getElementById('acting-bar')") is None
+                # Inscrire quelqu'un d'autre ne change pas l'identité retenue ici.
+                assert page.evaluate("window.ath.pseudo.get()") is None
                 page.screenshot(path=str(SCREENSHOT_DIR / "signup.png"), full_page=False)
                 tracked.assert_clean()
                 browser.close()
@@ -257,7 +278,6 @@ class PublicUiTests(unittest.TestCase):
                     "print(Registration.objects.filter(state='active').count())"
                 )
                 assert regs == "1", regs
-                assert page.evaluate("document.getElementById('pseudo-modal')") is None
                 page.screenshot(
                     path=str(SCREENSHOT_DIR / "existing-pseudo.png"),
                     full_page=False,
@@ -546,7 +566,8 @@ registrations.set_registration(
                 browser, tracked = self._page(pw, "/mes-inscriptions/")
                 page = tracked.page
                 page.click("#open-picker")
-                page.click("text=Volontaire E2E")
+                page.fill("#pseudo-new-name", "Volontaire E2E")
+                page.click("#pseudo-create-form button[type=submit]")
                 page.wait_for_url("**/mes-inscriptions/**")
                 page.screenshot(
                     path=str(SCREENSHOT_DIR / "mes-inscriptions.png"),
@@ -593,8 +614,7 @@ registrations.set_registration(
                 weekday = start + timedelta(days=(0 - start.weekday()) % 7 or 7)
                 while weekday.weekday() >= 5 or not (start <= weekday <= end):
                     weekday += timedelta(days=1)
-                page.get_by_text("Options", exact=True).click()
-                page.click("summary:text('Ajouter une date en semaine')")
+                page.click("summary:text('Ajouter une date')")
                 page.fill("input[name=date]", weekday.isoformat())
                 page.select_option("select[name=game_type]", label="Flex")
                 page.click("button:text('Ajouter')")

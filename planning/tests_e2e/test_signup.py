@@ -11,6 +11,7 @@ from planning.tests_e2e.test_ui import (
     check_no_horizontal_overflow,
     expect_ok_response,
     seed_period_script,
+    set_stored_pseudo,
 )
 
 
@@ -63,8 +64,7 @@ class NameSignupTests(unittest.TestCase):
             with expect_ok_response(page, "PUT", "/registration/"):
                 self._submit(page, event_id, "Alice")
             expect(self._names(page, event_id)).to_contain_text("Alice", timeout=8000)
-            assert page.evaluate("document.getElementById('pseudo-modal')") is None
-            assert page.evaluate("localStorage.length") == 0
+            assert page.evaluate("window.ath.pseudo.get()") is None
             page.reload()
             expect(self._names(page, event_id)).to_contain_text("Alice", timeout=8000)
             tracked.assert_clean()
@@ -152,23 +152,21 @@ class NameSignupTests(unittest.TestCase):
             tracked.assert_clean(allow_409=True)
             browser.close()
 
-    def test_stored_ath_pseudo_ignored(self):
+    def test_stored_identity_unchanged_when_adding_someone_else(self):
         with self._server() as server, browser_tests()() as pw:
             event_id = self._first_event_id(server)
-            browser = pw.chromium.launch()
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_init_script(
-                "localStorage.setItem('ath_pseudo', JSON.stringify({id: 'old-id', name: 'Zed'}))"
+            zed = server.query(
+                "from planning.services import organizers;"
+                "print(organizers.get_or_create_organizer('Zed').pk)"
             )
-            tracked = TrackedPage(context.new_page())
+            browser, tracked = self._page(pw, server)
             page = tracked.page
-            page.goto(server.url + "/")
-            page.wait_for_selector(".name-registration-form", timeout=8000)
+            set_stored_pseudo(page, zed, "Zed")
+            page.reload()
+            expect(page.locator("#acting-name")).to_have_text("Zed")
             with expect_ok_response(page, "PUT", "/registration/"):
                 self._submit(page, event_id, "Alice")
             expect(self._names(page, event_id)).to_contain_text("Alice", timeout=8000)
-            assert page.evaluate("document.getElementById('pseudo-modal')") is None
-            assert page.evaluate("document.getElementById('acting-bar')") is None
             stored = page.evaluate("localStorage.getItem('ath_pseudo')")
             assert '"Zed"' in stored, stored
             tracked.assert_clean()

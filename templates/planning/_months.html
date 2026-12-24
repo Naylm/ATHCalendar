@@ -1,5 +1,6 @@
 {% for month in months %}
-<section class="month-group" data-month="{{ month.date|date:'Y-m' }}" data-label="{{ month.date|date:'F Y' }}" aria-labelledby="month-title"{% if not forloop.first %} hidden{% endif %}>
+<section class="month-group" data-month="{{ month.date|date:'Y-m' }}" data-label="{{ month.date|date:'F Y' }}" aria-label="{{ month.date|date:'F Y' }}"{% if not forloop.first %} hidden{% endif %}>
+  <h3 class="month-heading">{{ month.date|date:'F Y' }}</h3>
   <ul class="event-list">
     {% for event in month.events %}
     {% include "planning/_event_row.html" %}
@@ -7,5 +8,5 @@
   </ul>
 </section>
 {% empty %}
-<p class="planning-empty muted">Aucune date prévue.</p>
+<p class="planning-empty empty-state muted">Aucune date prévue.</p>
 {% endfor %}

@@ -50,6 +50,25 @@
     el._timer = setTimeout(function () { el.hidden = true; }, 5000);
   }
 
+  function errorText(err) {
+    return (err && err.message) || "Une erreur est survenue ; réessayez.";
+  }
+
+  // Menus déroulants : un clic à côté ou Échap les referme.
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details[data-popover][open]").forEach(function (menu) {
+      if (!menu.contains(e.target)) menu.open = false;
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll("details[data-popover][open]").forEach(function (menu) {
+      e.preventDefault();
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    });
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".js-auto-submit").forEach(function (el) {
       el.addEventListener("change", function () {
@@ -61,4 +80,5 @@
   window.ath = window.ath || {};
   window.ath.apiFetch = apiFetch;
   window.ath.toast = toast;
+  window.ath.errorText = errorText;
 })();

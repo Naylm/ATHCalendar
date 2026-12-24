@@ -2,13 +2,14 @@
 {% load static %}
 {% block page_id %}planning{% endblock %}
 {% block content %}
-<h1 id="planning-title">Planning</h1>
-{% if period %}
 <div class="page-head">
-  <h2>{{ period.label }}{% if period.is_archived %} <span class="tag tag-muted">Archive</span>{% endif %}</h2>
+  <div>
+    <h1 id="planning-title">Planning</h1>
+    {% if period %}<p class="page-sub">{{ period.label }}{% if period.is_archived %} <span class="tag tag-muted">Archive</span>{% endif %}</p>{% endif %}
+  </div>
   {% if nav.periods|length > 1 %}
   <form method="get" class="period-select">
-    <label for="period">Période</label>
+    <label for="period" class="sr-only">Période</label>
     <select id="period" name="period" class="js-auto-submit">
       {% for p in nav.periods %}
       <option value="{{ p.id }}" {% if p.selected %}selected{% endif %}>{{ p.label }}</option>
@@ -17,40 +18,36 @@
     <input type="hidden" name="filtre" value="{{ filtre }}">
   </form>
   {% endif %}
-  {% if described_game_types %}
+  {% if period and described_game_types %}
     {% include "planning/_type_guide.html" %}
   {% endif %}
 </div>
-{% endif %}
-
 {% if period %}
+<div class="views" role="group" aria-label="Dates affichées"{% if not months %} hidden{% endif %}>
+  <button type="button" data-view="all" aria-pressed="true">Toutes</button>
+  <button type="button" data-view="needs" aria-pressed="false">À compléter <span class="view-count"></span></button>
+  <button type="button" data-view="mine" aria-pressed="false">Mes dates <span class="view-count"></span></button>
+</div>
 <nav class="month-navigation" aria-label="Navigation par mois"{% if not months %} hidden{% endif %}>
   <button type="button" data-month-step="-1" aria-label="Mois précédent">‹</button>
   <h2 id="month-title" aria-live="polite" aria-atomic="true">{% if months %}{{ months.0.date|date:'F Y' }}{% endif %}</h2>
   <button type="button" data-month-step="1" aria-label="Mois suivant">›</button>
 </nav>
-<div class="planning-columns" aria-hidden="true">
-  <span>Date</span>
-  <span>Organisateurs</span>
-  <span>Type</span>
-</div>
 <div id="event-list"
      data-period-id="{{ period.pk }}"
      data-revision="{{ period.revision }}"
-     data-filtre="{{ filtre }}">
+     data-filtre="{{ filtre }}"
+     data-view="all">
   {% include "planning/_months.html" %}
 </div>
+<p class="empty-state muted" id="view-empty" hidden></p>
 {% else %}
-<p class="muted">Aucune date prévue.</p>
+<p class="empty-state muted">Aucune date prévue.</p>
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'js/type_guide.js' %}" defer></script>
 <script src="{% static 'js/month_navigation.js' %}" defer></script>
 <script src="{% static 'js/live_planning.js' %}" defer></script>
-<script src="{% static 'js/experience_levels.js' %}" defer></script>
 <script src="{% static 'js/day_notes.js' %}" defer></script>
-<script src="{% static 'js/signup.js' %}" defer></script>
-<script src="{% static 'js/day_types.js' %}" defer></script>
-<script src="{% static 'js/withdrawal.js' %}" defer></script>
+<script src="{% static 'js/row_actions.js' %}" defer></script>
 {% endblock %}

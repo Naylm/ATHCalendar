@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Mes inscriptions</h1>
 {% if organizer %}
-<p>Pseudo&nbsp;: <strong>{{ organizer.name }}</strong>{% include "planning/_level_badge.html" with level=organizer.experience_level %} <button type="button" class="link-btn" id="change-pseudo-2">Changer</button></p>
+<p>Inscriptions de <strong>{{ organizer.name }}</strong>{% include "planning/_level_badge.html" with level=organizer.experience_level %}</p>
 <div class="filters">
   <a class="chip {% if not history %}active{% endif %}" href="?organizer={{ organizer.pk }}">À venir</a>
   <a class="chip {% if history %}active{% endif %}" href="?organizer={{ organizer.pk }}&historique=1">Historique</a>
@@ -41,8 +41,8 @@
 </ul>
 {% else %}
 <section class="card empty-state">
-  <p>Choisissez votre pseudo pour afficher vos inscriptions.</p>
-  <button type="button" class="btn btn-primary" id="open-picker">Choisir un pseudo</button>
+  <p>Choisissez votre nom pour afficher vos inscriptions.</p>
+  <button type="button" class="btn btn-primary" id="open-picker">Choisir mon nom</button>
 </section>
 {% endif %}
 {% endblock %}

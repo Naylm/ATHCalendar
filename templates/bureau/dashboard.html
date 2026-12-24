@@ -1,33 +1,24 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
-<h1>Périodes</h1>
-<a class="btn btn-primary" href="/bureau/periodes/nouvelle/">Créer une période</a>
+<div class="page-head">
+  <h1>Périodes</h1>
+  <a class="btn btn-primary" href="/bureau/periodes/nouvelle/">Créer une période</a>
+</div>
 <ul class="event-list">
   {% for period in periods %}
-  <li class="card">
-    <div class="event-head">
-      <strong>{{ period.label }}</strong>
-      {% if settings.active_period_id == period.pk %}<span class="tag">Active</span>{% endif %}
-      {% if period.is_archived %}<span class="tag tag-muted">Archivée</span>{% endif %}
+  <li class="card period-card">
+    <div>
+      <div class="event-head">
+        <strong>{{ period.label }}</strong>
+        {% if settings.active_period_id == period.pk %}<span class="tag">Affichée au public</span>{% endif %}
+        {% if period.is_archived %}<span class="tag tag-muted">Archivée</span>{% endif %}
+      </div>
+      <p class="muted">Du {{ period.start_date|date:'j F Y' }} au {{ period.end_date|date:'j F Y' }} · {{ period.event_count }} date{{ period.event_count|pluralize }}</p>
+      {% if period.understaffed %}<p class="staffing-needs_more">{{ period.understaffed }} date{{ period.understaffed|pluralize }} à venir à compléter</p>{% endif %}
     </div>
-    <p class="muted">{{ period.start_date|date:'j F Y' }} → {{ period.end_date|date:'j F Y' }}</p>
-    <p>{{ period.event_count }} date(s) · {{ period.understaffed }} à renforcer</p>
-    <div class="actions">
-      <a class="btn" href="/bureau/periodes/{{ period.pk }}/">Gérer</a>
-    </div>
+    <a class="btn" href="/bureau/periodes/{{ period.pk }}/">Gérer</a>
   </li>
-  {% empty %}<li class="card muted">Aucune période. Créez la première.</li>
+  {% empty %}<li class="card empty-state muted">Aucune période. Créez la première.</li>
   {% endfor %}
 </ul>
-<details class="card">
-  <summary>Options</summary>
-  <p class="inline-actions">
-    <a class="btn" href="/bureau/exports/donnees.json">Export JSON complet</a>
-    <a class="btn" href="/bureau/reglages/">Réglages</a>
-  </p>
-</details>
-<form method="post" action="/bureau/deconnexion/" class="logout-form">
-  {% csrf_token %}
-  <button type="submit" class="link-btn">Déconnexion</button>
-</form>
 {% endblock %}

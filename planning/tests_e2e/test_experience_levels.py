@@ -87,7 +87,7 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
                     assert page.locator(".level-legend").count() == 0
                     assert page.locator(".exp-chevrons").count() == 0
                     expect(page.locator(f"#date-{event_id} fieldset.exp-choice")).to_be_hidden()
-                    # Géométrie inactive : nom et « + » sur la même ligne.
+                    # Géométrie inactive : nom et « Ajouter » sur la même ligne.
                     form = page.locator(f"#date-{event_id} .name-registration-form")
                     name_box = form.locator("input[name=name]").bounding_box()
                     plus_box = form.locator("button[type=submit]").bounding_box()
@@ -99,8 +99,7 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
                         )
                         <= 2
                     ), (name_box, plus_box)
-                    limit = 44 if width < 768 else 40
-                    assert form_box["height"] <= limit, form_box
+                    assert form_box["height"] <= 48, form_box
                     # Le choix n'apparaît que lorsque le nom est saisi.
                     form.locator("input[name=name]").fill("Alice")
                     fieldset = form.locator("fieldset.exp-choice")
@@ -119,7 +118,7 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
                     expect(options).to_have_count(2)
                     expect(options.nth(0)).to_contain_text("Habitué(e)")
                     expect(options.nth(1)).to_contain_text("Débutant(e)")
-                    expect(fieldset.locator("legend")).to_have_text("Votre niveau")
+                    expect(fieldset.locator("legend")).to_have_text("Son niveau")
                     org_radio = fieldset.locator("input[value=organizer]")
                     beg_radio = fieldset.locator("input[value=beginner]")
                     # Choix mutuellement exclusifs via les libellés cliquables.
@@ -215,11 +214,6 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
                     expect(reloaded.locator(".exp-badge.exp-organizer")).to_be_visible()
                     assert reloaded.locator(".exp-badge.exp-beginner").count() == 2
                     expect(reloaded.locator(".exp-badge.exp-unknown")).to_be_visible()
-                    # Note commune : 28px et espace réservé inchangés.
-                    ta = page.locator(".event-note-form textarea").first
-                    expect(ta).to_have_attribute("placeholder", "Note/information :")
-                    page.locator("h1").click()
-                    assert ta.bounding_box()["height"] <= 30
                     tracked.assert_clean()
                     context.close()
             finally:
@@ -474,7 +468,7 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
             page.evaluate("window.ath.live.refresh(true)")
             expect(row.locator("select.experience-edit")).to_have_count(0, timeout=8000)
             bob_badge = row.locator('.organizer-name:has-text("Bob") .exp-badge.exp-unknown')
-            expect(bob_badge).to_be_visible()
+            expect(bob_badge).to_have_count(1)
             tracked.assert_clean()
             browser.close()
 
@@ -498,13 +492,13 @@ class ExperienceLevelsE2ETests(unittest.TestCase):
             bureau.locator("button[type=submit]").click()
             bureau.wait_for_url("**/bureau/")
             bureau.goto(server.url + f"/bureau/dates/{event_id}/")
-            bureau.locator("details.card > summary").click()
-            bureau.select_option("select[name=organizer]", organizer_id)
-            bureau.select_option("select[name=state]", "active")
-            bureau.select_option("select[name=experience_level]", "beginner")
-            bureau.locator("button[name=action][value=registration]").click()
-            bureau.wait_for_load_state("networkidle")
-            expect(bureau.locator(".event-list .exp-badge.exp-beginner")).to_be_visible()
+            line = bureau.locator(
+                ".reg-row", has=bureau.locator(f"input[name=organizer][value='{organizer_id}']")
+            )
+            line.get_by_text("Corriger", exact=True).click()
+            line.locator("select[name=experience_level]").select_option("beginner")
+            line.get_by_role("button", name="Enregistrer", exact=True).click()
+            expect(line.locator(".exp-badge.exp-beginner")).to_be_visible()
             page.reload()
             expect(self._names(page, event_id).locator(".exp-badge.exp-beginner")).to_be_visible()
             tracked.assert_clean()

@@ -71,7 +71,7 @@ class MobileLayoutTests(unittest.TestCase):
                 page = tracked.page
                 check_no_horizontal_overflow(page)
                 header = page.locator(".header-inner").bounding_box()
-                assert header["height"] <= 112, (width, header)
+                assert header["height"] <= 64, (width, header)
                 assert page.locator(".brand").is_visible()
                 planning_link = page.locator(".top-nav a[href='/']")
                 bureau_link = page.locator(".top-nav a[href='/bureau/']")
@@ -81,9 +81,8 @@ class MobileLayoutTests(unittest.TestCase):
                 bbox = bureau_link.bounding_box()
                 for box in (pbox, bbox):
                     assert box["height"] >= 44, (width, box)
-                    assert box["width"] >= 100, (width, box)
+                    assert box["width"] >= 44, (width, box)
                 assert abs(pbox["y"] - bbox["y"]) <= 1, (width, pbox, bbox)
-                assert abs(pbox["width"] - bbox["width"]) <= 2, (width, pbox, bbox)
                 assert planning_link.get_attribute("aria-current") == "page"
                 row = page.locator(f"#date-{event_id}")
                 dateline = row.locator(".event-dateline").bounding_box()
@@ -99,7 +98,7 @@ class MobileLayoutTests(unittest.TestCase):
                 date_box = row.locator(".event-date").bounding_box()
                 assert date_box is None or date_box["width"] <= 1, date_box
                 input_el = row.locator("input[name=name]")
-                button = row.locator("button[type=submit]")
+                button = row.locator(".name-registration-form button[type=submit]")
                 assert input_el.is_visible() and button.is_visible()
                 assert input_el.bounding_box()["height"] >= 44
                 assert button.bounding_box()["height"] >= 44
@@ -173,7 +172,7 @@ class MobileLayoutTests(unittest.TestCase):
                 assert row.is_visible()
                 with expect_ok_response(page, "PUT", "/registration/"):
                     row.locator("input[name=name]").fill("Mobile")
-                    row.locator("button[type=submit]").click()
+                    row.locator(".name-registration-form button[type=submit]").click()
                 expect(row.locator(".event-names")).to_contain_text("Mobile", timeout=8000)
                 page.locator("[data-month-step='-1']").click()
             with expect_ok_response(page, "PUT", "/type/"):
@@ -181,7 +180,7 @@ class MobileLayoutTests(unittest.TestCase):
             with expect_ok_response(page, "PUT", "/registration/"):
                 row = page.locator(f"#date-{first_id}")
                 row.locator("input[name=name]").fill("Apres")
-                row.locator("button[type=submit]").click()
+                row.locator(".name-registration-form button[type=submit]").click()
             expect(page.locator(f"#date-{first_id} .event-names")).to_contain_text(
                 "Apres", timeout=8000
             )
@@ -201,28 +200,14 @@ class MobileLayoutTests(unittest.TestCase):
             assert planning_link.is_visible() and bureau_link.is_visible()
             svg = bureau_link.locator("svg").bounding_box()
             assert svg is not None and svg["width"] == 18 and svg["height"] == 18, svg
-            bstyle = bureau_link.evaluate(
-                """el => { const s = getComputedStyle(el); return {
-                    bg: s.backgroundColor, border: s.borderTopColor,
-                    font: parseFloat(s.fontSize) }; }"""
-            )
-            pfont = planning_link.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
             bbox = bureau_link.bounding_box()
-            assert bbox["height"] >= 44 and bbox["width"] >= 100, bbox
-            assert bstyle["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), bstyle
-            assert bstyle["border"] in ("rgba(0, 0, 0, 0)", "transparent"), bstyle
-            assert bstyle["font"] <= 14 and bstyle["font"] < pfont, (
-                bstyle["font"],
-                pfont,
-            )
+            assert bbox["height"] >= 44 and bbox["width"] >= 44, bbox
             page.screenshot(path=str(SCREENSHOT_DIR / "bureau-lock-390.png"))
             bureau_link.tap()
             page.wait_for_url("**/bureau/**")
             assert "connexion" in page.url or "/bureau/" in page.url
             assert planning_link.is_visible() and bureau_link.is_visible()
             assert bureau_link.get_attribute("aria-current") == "page"
-            deco = bureau_link.evaluate("el => getComputedStyle(el).textDecorationLine")
-            assert "underline" in deco, deco
             planning_link.tap()
             page.wait_for_url(server.url + "/")
             assert planning_link.get_attribute("aria-current") == "page"
@@ -289,7 +274,7 @@ class MobileLayoutTests(unittest.TestCase):
             page.wait_for_selector(".name-registration-form", timeout=8000)
             row = page.locator(f"#date-{event_id}")
             row.locator("input[name=name]").fill("Webkit")
-            row.locator("button[type=submit]").click()
+            row.locator(".name-registration-form button[type=submit]").click()
             expect(row.locator(".event-names")).to_contain_text("Webkit", timeout=10000)
             row.locator(".event-type-select").select_option(label="Flex")
             expect(row.locator(".event-type-select")).to_have_value(flex_id, timeout=10000)

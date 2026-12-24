@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block page_id %}event-detail{% endblock %}
 {% block content %}
-<a class="link-btn back" href="/?period={{ period.pk }}">&lt; Planning</a>
+<a class="back-link" href="/?period={{ period.pk }}">← Planning</a>
 <article class="card"
          id="event-card"
          data-event-id="{{ event.pk }}"

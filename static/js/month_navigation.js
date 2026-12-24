@@ -11,7 +11,53 @@
   var titleEl = nav ? nav.querySelector("#month-title") : null;
   var prevBtn = nav ? nav.querySelector("[data-month-step='-1']") : null;
   var nextBtn = nav ? nav.querySelector("[data-month-step='1']") : null;
+  var views = document.querySelector(".views");
+  var emptyEl = document.getElementById("view-empty");
   var active = null;
+  var view = "all";
+
+  // « À compléter » et « Mes dates » montrent tous les mois à la suite.
+  function inView(row, name) {
+    if (name === "mine") return row.classList.contains("is-mine");
+    return row.dataset.open === "true" && row.dataset.fill !== "sufficient";
+  }
+
+  function rowsIn(name) {
+    return Array.prototype.filter.call(
+      list.querySelectorAll(".event-card"),
+      function (row) { return inView(row, name); }
+    );
+  }
+
+  function applyView() {
+    list.dataset.view = view;
+    if (views) {
+      views.hidden = keys().length === 0;
+      views.querySelectorAll("[data-view]").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.view === view));
+        var count = btn.querySelector(".view-count");
+        if (count) count.textContent = rowsIn(btn.dataset.view).length || "";
+      });
+    }
+    list.querySelectorAll(".event-card").forEach(function (row) {
+      // Une ligne en cours de modification ne disparaît jamais sous les doigts.
+      row.hidden = view !== "all" && !inView(row, view) &&
+        row.dataset.editing !== "1" && row.dataset.writing !== "1";
+    });
+    if (view !== "all") {
+      groups().forEach(function (g) {
+        g.hidden = !g.querySelector(".event-card:not([hidden])");
+      });
+      if (nav) nav.hidden = true;
+    }
+    if (emptyEl) {
+      emptyEl.hidden = view === "all" ||
+        !!list.querySelector(".month-group:not([hidden])");
+      emptyEl.textContent = view === "mine"
+        ? "Vous n'êtes inscrit à aucune date à venir."
+        : "Toutes les dates ouvertes ont assez d'organisateurs.";
+    }
+  }
 
   function groups() {
     return list.querySelectorAll(":scope > section.month-group");
@@ -45,6 +91,16 @@
     var idx = active === null ? -1 : ks.indexOf(active);
     if (prevBtn) prevBtn.disabled = idx <= 0;
     if (nextBtn) nextBtn.disabled = idx < 0 || idx >= ks.length - 1;
+    applyView();
+  }
+
+  if (views) {
+    views.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-view]");
+      if (!btn) return;
+      view = btn.dataset.view;
+      apply();
+    });
   }
 
   months.refresh = function () {
@@ -94,6 +150,7 @@
   };
 
   function stepTo(step) {
+    if (view !== "all") return;
     var ks = keys();
     var idx = active === null ? -1 : ks.indexOf(active);
     var next = idx + step;

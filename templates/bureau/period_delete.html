@@ -1,5 +1,6 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
+<a class="back-link" href="/bureau/periodes/{{ preview.period.pk }}/">← {{ preview.period.label }}</a>
 <h1>Supprimer définitivement la période</h1>
 <div class="card">
   <p><strong>{{ preview.period.label }}</strong> {% if preview.period.is_archived %}<span class="tag tag-muted">Archivée</span>{% endif %}</p>

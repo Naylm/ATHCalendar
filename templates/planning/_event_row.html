@@ -1,12 +1,14 @@
-<li class="event-card{% if event.weekend_start %} weekend-start{% endif %}{% if event.payload.status == 'cancelled' %} is-cancelled{% endif %}"
+{% with interactive=event.payload.interactive payload=event.payload %}
+<li class="event-card{% if event.weekend_start %} weekend-start{% endif %}{% if payload.status == 'cancelled' %} is-cancelled{% endif %}"
     id="date-{{ event.pk }}"
     data-event-id="{{ event.pk }}"
     data-version="{{ event.version }}"
     data-status="{{ event.status }}"
-    data-open="{{ event.payload.interactive|yesno:'true,false' }}"
-    data-past="{{ event.payload.is_past|yesno:'true,false' }}"
-    data-archived="{{ period.is_archived|yesno:'true,false' }}">
-  {% with interactive=event.payload.interactive %}
+    data-open="{{ interactive|yesno:'true,false' }}"
+    data-past="{{ payload.is_past|yesno:'true,false' }}"
+    data-archived="{{ period.is_archived|yesno:'true,false' }}"
+    data-fill="{{ payload.fill }}"
+    data-full="{{ payload.is_full|yesno:'true,false' }}">
   <div class="event-when">
     <div class="event-date-cell">
       <div class="event-dateline">
@@ -18,7 +20,8 @@
       {% include "planning/_staffing.html" %}
     </div>
     {% if interactive %}
-    <select class="event-type-select {{ event.payload.type_class }}"
+    <span class="type-view {{ payload.type_class }}">{{ payload.type_label }}</span>
+    <select class="event-type-select {{ payload.type_class }}"
             data-saved-value="{{ event.game_type_id|default:'' }}"
             aria-label="Type de partie pour le {{ event.date|date:'l j F Y' }}">
       <option value="" data-type-class="type-unset">À définir</option>
@@ -26,42 +29,36 @@
       <option value="{{ t.pk }}" data-type-class="{{ t.color_class }}" {% if t.pk == event.game_type_id %}selected{% endif %}>{{ t.name }}</option>
       {% endfor %}
       {% if event.game_type_id and not event.game_type.is_active %}
-      <option value="{{ event.game_type_id }}" data-type-class="{{ event.payload.type_class }}" selected disabled>{{ event.type_label }}</option>
+      <option value="{{ event.game_type_id }}" data-type-class="{{ payload.type_class }}" selected disabled>{{ event.type_label }}</option>
       {% endif %}
     </select>
     {% else %}
-    <span class="tag {{ event.payload.type_class }}">{{ event.payload.type_label }}</span>
+    <span class="tag {{ payload.type_class }}">{{ payload.type_label }}</span>
     {% endif %}
   </div>
   <div class="event-organizers">
-    <p class="event-names">{% for reg in event.payload.organizers %}<span class="organizer-name"><span class="organizer-label">{{ reg.organizer_name }}</span>{% if interactive and not reg.experience_level %}<select class="experience-edit exp-badge exp-unknown" data-organizer-id="{{ reg.organizer_id }}" data-registration-version="{{ reg.version }}" aria-label="Niveau de {{ reg.organizer_name }}" title="Préciser le niveau de {{ reg.organizer_name }}"><option value="" selected disabled>À préciser</option><option value="organizer">Habitué(e)</option><option value="beginner">Débutant(e)</option></select>{% else %}{% include "planning/_level_badge.html" with level=reg.experience_level %}{% endif %}{% if interactive %}<button type="button" class="remove-registration" data-organizer-id="{{ reg.organizer_id }}" data-registration-id="{{ reg.registration_id }}" data-registration-version="{{ reg.version }}" aria-label="Retirer {{ reg.organizer_name }}" title="Retirer">×</button>{% endif %}</span>{% endfor %}</p>
-    {% if event.payload.status == 'cancelled' %}
+    <p class="event-names">{% for reg in payload.organizers %}<span class="organizer-name" data-organizer-id="{{ reg.organizer_id }}" data-registration-version="{{ reg.version }}"><span class="organizer-label">{{ reg.organizer_name }}</span>{% if interactive and not reg.experience_level %}<select class="experience-edit exp-badge exp-unknown" aria-label="Niveau de {{ reg.organizer_name }}" title="Préciser le niveau de {{ reg.organizer_name }}"><option value="" selected disabled>À préciser</option><option value="organizer">Habitué(e)</option><option value="beginner">Débutant(e)</option></select>{% else %}{% include "planning/_level_badge.html" with level=reg.experience_level %}{% endif %}{% if interactive %}<button type="button" class="remove-registration" aria-label="Retirer {{ reg.organizer_name }}" title="Retirer">×</button>{% endif %}</span>{% endfor %}</p>
+    {% if payload.status == 'cancelled' %}
     <span class="tag tag-danger event-lock-status">Annulée</span>
     {% elif period.is_archived %}
     <span class="tag tag-muted event-lock-status">Archivée</span>
-    {% elif event.payload.is_past %}
+    {% elif payload.is_past %}
     <span class="tag tag-muted event-lock-status">Passée</span>
-    {% elif event.payload.availability != 'available' %}
-    <span class="tag tag-muted event-lock-status">{{ event.payload.availability_label }}</span>
-    {% elif event.capacity and event.payload.active_count >= event.capacity %}
+    {% elif payload.availability != 'available' %}
+    <span class="tag tag-muted event-lock-status">{{ payload.availability_label }}</span>
+    {% elif payload.is_full %}
     <span class="tag tag-muted event-lock-status">Complète</span>
     {% else %}
     <form class="name-registration-form" data-event-id="{{ event.pk }}">
-      <input type="text" name="name" placeholder="Nom"
-             aria-label="Votre nom pour le {{ event.date|date:'l j F Y' }}"
-             required minlength="2" maxlength="40" autocomplete="name">
-      <button type="submit" aria-label="Ajouter votre nom" title="Ajouter votre nom">+</button>
+      <input type="text" name="name" placeholder="Ajouter quelqu'un" list="pseudo-names"
+             aria-label="Inscrire quelqu'un d'autre le {{ event.date|date:'l j F Y' }}"
+             required minlength="2" maxlength="40" autocomplete="off">
+      <button type="submit" class="btn" aria-label="Ajouter ce nom">Ajouter</button>
       <fieldset class="exp-choice" hidden>
-        <legend class="exp-legend">Votre niveau</legend>
+        <legend class="sr-only">Son niveau</legend>
         <div class="exp-options">
-          <label class="exp-option">
-            <input type="radio" name="experience_level" value="organizer">
-            <span>Habitué(e)</span>
-          </label>
-          <label class="exp-option">
-            <input type="radio" name="experience_level" value="beginner">
-            <span>Débutant(e)</span>
-          </label>
+          <label class="exp-option"><input type="radio" name="experience_level" value="organizer"><span>Habitué(e)</span></label>
+          <label class="exp-option"><input type="radio" name="experience_level" value="beginner"><span>Débutant(e)</span></label>
         </div>
       </fieldset>
     </form>
@@ -70,21 +67,24 @@
   </div>
   {% if interactive %}
   <p class="type-msg" hidden></p>
-  {% endif %}
-  {% endwith %}
-  {% if event.payload.interactive %}
+  {% if event.public_note %}<p class="event-note-view">{{ event.public_note }}</p>{% endif %}
   <form method="post" class="event-note-form" data-note-version="{{ event.version }}">
-    <textarea name="note" rows="1" maxlength="1000"
+    <textarea name="note" rows="2" maxlength="1000"
               aria-label="Note commune pour le {{ event.date|date:'l j F Y' }}"
-              placeholder="Note/information :">
+              placeholder="Note visible par tous (ex. : besoin d'un habitué)">
 {{ event.public_note }}</textarea>
-    <button type="submit" class="btn note-save" hidden
+    <button type="submit" class="btn btn-primary note-save" hidden
             aria-label="Enregistrer la note pour le {{ event.date|date:'l j F Y' }}"
-            disabled>OK</button>
+            disabled>Enregistrer la note</button>
     <button type="button" class="btn note-cancel" hidden>Annuler</button>
     <p class="note-msg" hidden role="status"></p>
   </form>
+  <div class="event-actions">
+    <button type="button" class="btn join-btn" data-date="{{ event.date|date:'l j F Y' }}">Je participe</button>
+    <button type="button" class="btn-quiet edit-toggle" aria-expanded="false" data-date="{{ event.date|date:'l j F Y' }}">Modifier</button>
+  </div>
   {% elif event.public_note %}
   <p class="event-note">{{ event.public_note }}</p>
   {% endif %}
 </li>
+{% endwith %}

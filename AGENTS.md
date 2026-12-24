@@ -40,6 +40,7 @@ docker compose build
 docker compose run --rm web python manage.py migrate
 DJANGO_ALLOWED_HOSTS=athcalendar.example.org docker compose up -d
 docker compose exec web python manage.py setup_bureau      # mot de passe saisi interactivement, jamais affiché
+# Variante : BUREAU_PASSWORD dans .env, appliqué à chaque démarrage par l'entrypoint (ensure_bureau)
 docker compose exec web python manage.py backup_database
 docker compose -f compose.yaml -f compose.proxy.yaml up -d   # réseau externe PROXY_NETWORK
 docker compose -f compose.yaml -f compose.caddy.yaml up -d   # Caddy 80/443, APP_DOMAIN requis
@@ -97,7 +98,8 @@ Compose est fixe.
   `Period.revision` monte à chaque changement visible.
 - Les tests de concurrence utilisent un fichier SQLite réel et des connexions
   par thread (`planning/tests/test_concurrency.py`).
-- Pas de secrets commités : `secrets/`, `.env` et `data/` sont ignorés.
+- Pas de secrets commités : `secrets/`, `.env` et `data/` sont ignorés. Le mot de passe
+  Bureau vit dans `BUREAU_PASSWORD` (`.env`), jamais dans le dépôt.
 - En production, `DJANGO_SECRET_KEY` ou `DJANGO_SECRET_KEY_FILE` et
   `DJANGO_ALLOWED_HOSTS` sont obligatoires ; `/healthz` est exempt de la
   redirection HTTPS.

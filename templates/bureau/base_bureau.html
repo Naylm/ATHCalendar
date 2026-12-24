@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
-<nav class="bureau-nav tabs">
-  <a class="tab" href="/bureau/">Périodes</a>
-  <a class="tab" href="/bureau/types/">Types</a>
-  <a class="tab" href="/bureau/mot-de-passe/">Mot de passe</a>
+{% with page=request.resolver_match.url_name %}
+<nav class="bureau-nav" aria-label="Espace Bureau">
+  <a class="tab" href="/bureau/"{% if page == 'bureau_dashboard' or 'bureau_period' in page or 'bureau_event' in page %} aria-current="page"{% endif %}>Périodes</a>
+  <a class="tab" href="/bureau/types/"{% if 'bureau_type' in page %} aria-current="page"{% endif %}>Types</a>
+  <a class="tab" href="/bureau/reglages/"{% if page == 'bureau_settings' or page == 'bureau_password' %} aria-current="page"{% endif %}>Réglages</a>
+  <form method="post" action="/bureau/deconnexion/" class="logout-form">
+    {% csrf_token %}
+    <button type="submit" class="btn-quiet">Déconnexion</button>
+  </form>
 </nav>
+{% endwith %}
 {% if messages %}
 <ul class="messages" role="status">
   {% for message in messages %}<li class="message {{ message.tags }}">{{ message }}</li>{% endfor %}

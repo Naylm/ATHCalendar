@@ -1,5 +1,6 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
+<a class="back-link" href="/bureau/types/">← Types</a>
 <h1>Supprimer définitivement le type</h1>
 <div class="card type-delete">
   <p><strong>{{ preview.game_type.name }}</strong> {% if not preview.game_type.is_active %}<span class="tag tag-muted">Désactivé</span>{% endif %}</p>

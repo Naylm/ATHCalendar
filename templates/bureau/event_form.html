@@ -1,66 +1,98 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
-<h1>{{ event.date|date:'l j F Y' }} — {{ period_label|default:event.period.label }} {% if event.is_hidden %}<span class="tag tag-muted">Masquée</span>{% endif %}</h1>
-<div class="card">
+<a class="back-link" href="/bureau/periodes/{{ event.period_id }}/">← {{ event.period.label }}</a>
+<h1>{{ event.date|date:'l j F Y' }}</h1>
+<p class="event-head">
+  {% if event.status == 'cancelled' %}<span class="tag tag-danger">Annulée</span>{% endif %}
+  {% if event.is_hidden %}<span class="tag tag-muted">Masquée</span>{% endif %}
+</p>
+{% if event.period.is_archived %}
+<p class="muted">Période archivée — cette date est en lecture seule. Rouvrez la période pour la modifier.</p>
+{% endif %}
+
+<section class="card">
+  <h2>Inscriptions</h2>
   {% include "bureau/_availability.html" %}
-  <p class="muted">Indisponible et Complète verrouillent les modifications des bénévoles, sans retirer les inscrits. Choisissez Ouverte pour rouvrir.</p>
-  {% if event.period.is_archived %}
-  <p class="muted">Période archivée — cette date est en lecture seule. Rouvrez la période pour la modifier.</p>
-  {% else %}
+  <p class="muted">« Complète » et « Indisponible » bloquent les changements des bénévoles, sans retirer les inscrits.</p>
+  {% for reg in registrations %}
+  <div class="reg-row{% if reg.state == 'withdrawn' %} is-withdrawn{% endif %}">
+    <span class="reg-who"><strong>{{ reg.organizer_name }}</strong> {% if reg.state == 'withdrawn' %}<span class="tag tag-muted">Désinscrit(e)</span>{% else %}{% include "planning/_level_badge.html" with level=reg.experience_level %}{% endif %}{% if reg.note %} <span class="muted">— {{ reg.note }}</span>{% endif %}</span>
+    {% if not event.period.is_archived %}
+    {% if reg.state == 'active' %}
+    <details class="reg-edit">
+      <summary>Corriger</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="organizer" value="{{ reg.organizer_id }}">
+        <input type="hidden" name="state" value="active">
+        <div class="fields">
+          <div><label for="level-{{ reg.pk }}">Niveau</label>
+            <select id="level-{{ reg.pk }}" name="experience_level">
+              {% if not reg.experience_level %}<option value="">À préciser</option>{% endif %}
+              <option value="organizer"{% if reg.experience_level == 'organizer' %} selected{% endif %}>Habitué(e)</option>
+              <option value="beginner"{% if reg.experience_level == 'beginner' %} selected{% endif %}>Débutant(e)</option>
+            </select></div>
+          <div><label for="note-{{ reg.pk }}">Note</label><input id="note-{{ reg.pk }}" name="note" maxlength="500" value="{{ reg.note }}"></div>
+        </div>
+        <button type="submit" name="action" value="registration" class="btn">Enregistrer</button>
+      </form>
+    </details>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="organizer" value="{{ reg.organizer_id }}">
+      <input type="hidden" name="state" value="{% if reg.state == 'active' %}withdrawn{% else %}active{% endif %}">
+      <button type="submit" name="action" value="registration" class="btn"{% if reg.state == 'active' %} data-confirm="Retirer {{ reg.organizer_name }} de cette date ?"{% endif %}>{% if reg.state == 'active' %}Retirer{% else %}Réinscrire{% endif %}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% empty %}<p class="muted">Personne pour le moment.</p>
+  {% endfor %}
+  {% if not event.period.is_archived %}
+  <form method="post" class="reg-add option-row">
+    {% csrf_token %}
+    <input type="hidden" name="state" value="active">
+    <div class="fields">
+      <div><label for="add-name">Inscrire quelqu'un</label><input id="add-name" name="organizer_name" list="known-names" placeholder="Nom" required minlength="2" maxlength="40" autocomplete="off"></div>
+      <div><label for="add-level">Niveau</label>
+        <select id="add-level" name="experience_level">
+          <option value="">Niveau déjà connu, ou à préciser</option>
+          <option value="organizer">Habitué(e)</option>
+          <option value="beginner">Débutant(e)</option>
+        </select></div>
+    </div>
+    <datalist id="known-names">{% for o in organizers %}<option value="{{ o.name }}"></option>{% endfor %}</datalist>
+    <button type="submit" name="action" value="registration" class="btn">Inscrire</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if not event.period.is_archived %}
+<section class="card">
+  <h2>Détails de la date</h2>
   <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
+    <div class="fields">{% include "bureau/_event_fields.html" %}</div>
     <button type="submit" name="action" value="update" class="btn btn-primary">Enregistrer</button>
   </form>
-  <form method="post" class="inline-actions">
-    {% csrf_token %}
-    {% if event.status == 'cancelled' %}
-    <button type="submit" name="action" value="restore" class="btn" data-confirm="Restaurer cette date ?">Restaurer la date</button>
-    {% else %}
-    <button type="submit" name="action" value="cancel" class="btn btn-danger" data-confirm="Annuler cette date ?">Annuler la date</button>
-    {% endif %}
-  </form>
+</section>
+<section class="card">
+  <h2>Retirer du planning</h2>
+  <p class="muted">Annulée : la date reste affichée avec la mention « Annulée ». Masquée : les bénévoles ne la voient plus. Les deux se rétablissent ici.</p>
   <form method="post" class="inline-actions">
     {% csrf_token %}
     <input type="hidden" name="expected_version" value="{{ event.version }}">
     {% if event.is_hidden %}
-    <button type="submit" name="action" value="unhide" class="btn" data-confirm="Réafficher cette date sur le planning public ?">Réafficher la date</button>
+    <button type="submit" name="action" value="unhide" class="btn">Réafficher la date</button>
     {% else %}
     <button type="submit" name="action" value="hide" class="btn" data-confirm="Masquer cette date du planning public ? Elle restera restaurable.">Masquer la date</button>
     {% endif %}
+    {% if event.status == 'cancelled' %}
+    <button type="submit" name="action" value="restore" class="btn">Rétablir la date</button>
+    {% else %}
+    <button type="submit" name="action" value="cancel" class="btn btn-danger" data-confirm="Annuler cette date ?">Annuler la date</button>
+    {% endif %}
   </form>
-  {% endif %}
-</div>
-<h2>Inscriptions</h2>
-<ul class="event-list">
-  {% for reg in registrations %}
-  <li class="card">
-    <strong>{{ reg.organizer_name }}</strong>{% include "planning/_level_badge.html" with level=reg.experience_level %} — {{ reg.get_state_display }}
-    {% if reg.note %}<p>Note&nbsp;: {{ reg.note }}</p>{% endif %}
-  </li>
-  {% empty %}<li class="card muted">Aucune inscription.</li>
-  {% endfor %}
-</ul>
-{% if not event.period.is_archived %}
-<details class="card">
-  <summary>Correction d'inscription (Bureau)</summary>
-  <form method="post">
-    {% csrf_token %}
-    <p><label>Nom
-      <select name="organizer">
-        {% for o in organizers %}<option value="{{ o.pk }}">{{ o.name }}</option>{% endfor %}
-      </select></label></p>
-    <p><label>Action
-      <select name="state"><option value="active">Inscrire</option><option value="withdrawn">Retirer</option></select></label></p>
-    <p><label>Niveau
-      <select name="experience_level">
-        <option value="">Conserver le niveau</option>
-        <option value="organizer">Habitué(e)</option>
-        <option value="beginner">Débutant(e)</option>
-      </select></label></p>
-    <p><label>Note <input name="note" maxlength="500"></label></p>
-    <button type="submit" name="action" value="registration" class="btn">Appliquer</button>
-  </form>
-</details>
+</section>
 {% endif %}
 {% endblock %}

@@ -57,11 +57,6 @@
     el.hidden = !text;
   }
 
-  function errorText(err) {
-    if (err && err.message) return err.message;
-    return "Une erreur est survenue ; réessayez.";
-  }
-
   notes.lock = function (row, message) {
     var form = formOf(row);
     if (!form) return;
@@ -145,13 +140,13 @@
       setMsg(form, "Note enregistrée.", false);
       await window.ath.live.end(row, true);
     } catch (err) {
-      var text = errorText(err);
+      var text = window.ath.errorText(err);
       if (err && err.httpStatus === 409) {
         text +=
           " Votre brouillon est conservé ; « Annuler » recharge la note actuelle.";
       }
       setMsg(form, text, true);
-      if (window.ath.toast) window.ath.toast(errorText(err), true);
+      if (window.ath.toast) window.ath.toast(window.ath.errorText(err), true);
       await window.ath.live.end(row, false);
     } finally {
       cancelButton(form).disabled = false;

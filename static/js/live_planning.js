@@ -101,16 +101,15 @@
   }
 
   function restoreScroll(anchor) {
-    if (!anchor) return;
-    var now = document.getElementById(anchor.el.id);
-    if (!now || now !== anchor.el) return;
-    var dy = now.getBoundingClientRect().top - anchor.top;
+    if (!anchor || !anchor.el.isConnected) return;
+    var dy = anchor.el.getBoundingClientRect().top - anchor.top;
     if (dy) window.scrollBy(0, dy);
   }
 
   function applyRowSafe(dst, src) {
     var anchor = findAnchor();
     applyRow(dst, src);
+    if (window.ath.rows) window.ath.rows.decorateRow(dst);
     restoreScroll(anchor);
   }
 
@@ -119,6 +118,7 @@
     tpl.innerHTML = html;
     var anchor = findAnchor();
     reconcileGroups(tpl.content);
+    if (window.ath.rows) window.ath.rows.decorate();
     if (window.ath.months && window.ath.months.refresh) {
       window.ath.months.refresh();
     }
@@ -133,10 +133,16 @@
     }
   }
 
+  function hasFocusedField(el) {
+    var focused = document.activeElement;
+    return !!focused && el.contains(focused) &&
+      focused.matches("input, select, textarea");
+  }
+
   function rowUnsafe(li) {
     if (li.dataset.writing === "1") return true;
     if (li.querySelector(".event-note-form[data-dirty='1']")) return true;
-    if (li.contains(document.activeElement)) return true;
+    if (hasFocusedField(li)) return true;
     var input = li.querySelector(".name-registration-form input[name=name]");
     if (input && input.value.trim()) return true;
     return !!li.querySelector(
@@ -180,7 +186,7 @@
       if (seen.has(key)) return;
       g.querySelectorAll(":scope > ul > li.event-card").forEach(removeRow);
       var rows = g.querySelectorAll("li.event-card");
-      var unsafe = g.contains(document.activeElement);
+      var unsafe = hasFocusedField(g);
       for (var i = 0; i < rows.length && !unsafe; i++) unsafe = rowUnsafe(rows[i]);
       if (!unsafe) g.remove();
     });
@@ -280,7 +286,31 @@
     applyRow(dst, src);
   }
 
+  // Ligne au repos : son contenu est remplacé d'un bloc. Seules les lignes en
+  // cours de modification passent par la mise à jour fine, qui protège la saisie.
+  function replaceRow(dst, src) {
+    var focused = dst.contains(document.activeElement) ? document.activeElement : null;
+    var again = focused && [".join-btn", ".edit-toggle"].filter(function (sel) {
+      return focused.matches(sel);
+    })[0];
+    Array.prototype.forEach.call(src.attributes, function (attr) {
+      dst.setAttribute(attr.name, attr.value);
+    });
+    dst.replaceChildren.apply(
+      dst, Array.prototype.slice.call(src.cloneNode(true).childNodes)
+    );
+    var next = again && dst.querySelector(again);
+    if (next) next.focus({ preventScroll: true });
+  }
+
   function applyRow(dst, src) {
+    if (dst.dataset.editing === "1" && src.dataset.open !== "true" && !rowUnsafe(dst)) {
+      delete dst.dataset.editing;
+    }
+    if (dst.dataset.editing !== "1" && dst.dataset.removed !== "1" && !rowUnsafe(dst)) {
+      replaceRow(dst, src);
+      return;
+    }
     var wasRemoved = dst.dataset.removed === "1";
     delete dst.dataset.removed;
     if (wasRemoved) {
@@ -291,7 +321,7 @@
         rmsg.textContent = "";
       }
     }
-    ["version", "status", "open", "past", "archived"].forEach(function (k) {
+    ["version", "status", "open", "past", "archived", "fill", "full"].forEach(function (k) {
       if (src.dataset[k] !== undefined) dst.dataset[k] = src.dataset[k];
     });
     dst.className = src.className;
@@ -307,6 +337,7 @@
         patchInner(dcell, scell, ".event-count");
       }
       patchTypeControl(dwhen, swhen);
+      swap(dwhen, swhen, ".type-view");
     }
 
     var dorg = dst.querySelector(":scope > .event-organizers");
@@ -321,6 +352,9 @@
       }
       patchAction(dorg, sorg);
     }
+
+    swap(dst, src, ".event-note-view");
+    swap(dst, src, ".event-actions");
 
     var dmsg = dst.querySelector(":scope > .type-msg");
     var smsg = src.querySelector(":scope > .type-msg");
@@ -343,6 +377,18 @@
       } else if (dnote && !snote) {
         dnote.remove();
       }
+    }
+  }
+
+  function swap(dparent, sparent, sel) {
+    var d = dparent.querySelector(":scope > " + sel);
+    var s = sparent.querySelector(":scope > " + sel);
+    if (d && s) {
+      if (sel !== ".event-actions") d.replaceWith(s.cloneNode(true));
+    } else if (s) {
+      dparent.appendChild(s.cloneNode(true));
+    } else if (d) {
+      d.remove();
     }
   }
 

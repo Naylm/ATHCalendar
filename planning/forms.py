@@ -69,7 +69,7 @@ class PeriodEditForm(forms.Form):
     label = forms.CharField(label="Libellé", max_length=120)
     start_date = forms.DateField(label="Début", input_formats=[DATE_INPUT], widget=_date_widget())
     end_date = forms.DateField(label="Fin", input_formats=[DATE_INPUT], widget=_date_widget())
-    expected_version = forms.IntegerField(min_value=0)
+    expected_version = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
 
     def clean(self):
         cleaned = super().clean()
@@ -96,7 +96,7 @@ class EventForm(forms.Form):
         label="Minimum d'organisateurs", min_value=1, required=False
     )
     capacity = forms.IntegerField(label="Capacité", min_value=1, required=False)
-    expected_version = forms.IntegerField(min_value=0, required=False)
+    expected_version = forms.IntegerField(min_value=0, required=False, widget=forms.HiddenInput)
 
 
 class AvailabilityForm(forms.Form):
@@ -171,7 +171,8 @@ class PasswordChangeBureauForm(forms.Form):
 
 
 class BureauRegistrationForm(forms.Form):
-    organizer = forms.UUIDField(label="Pseudo")
+    organizer = forms.UUIDField(label="Pseudo", required=False)
+    organizer_name = forms.CharField(label="Nom", min_length=2, max_length=40, required=False)
     state = forms.ChoiceField(choices=[("active", "Inscrire"), ("withdrawn", "Retirer")])
     experience_level = forms.ChoiceField(
         label="Niveau",
@@ -183,6 +184,12 @@ class BureauRegistrationForm(forms.Form):
         ],
     )
     note = forms.CharField(label="Note", max_length=500, required=False)
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and not cleaned.get("organizer") and not cleaned.get("organizer_name"):
+            raise DjangoValidationError("Indiquez un nom.")
+        return cleaned
 
 
 class DateCleanupFilterForm(forms.Form):

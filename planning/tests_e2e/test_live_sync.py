@@ -235,7 +235,7 @@ class LiveSyncTests(unittest.TestCase):
         with self._server() as server, browser_tests()() as pw:
             browser = pw.chromium.launch()
             context = browser.new_context(viewport={"width": 390, "height": 844})
-            page = context.new_page()
+            page = TrackedPage(context.new_page()).page
             inflight = {"n": 0, "max": 0}
 
             def on_request(req):
@@ -269,7 +269,7 @@ class LiveSyncTests(unittest.TestCase):
     def _page(self, pw, server, width=390):
         browser = pw.chromium.launch()
         context = browser.new_context(viewport={"width": width, "height": 844})
-        page = context.new_page()
+        page = TrackedPage(context.new_page()).page
         page.goto(server.url + "/")
         return browser, page
 
@@ -302,7 +302,7 @@ class LiveSyncTests(unittest.TestCase):
             assert button.is_enabled()
             with expect_ok_response(page, "PUT", "/registration/"):
                 self._submit(page, event_id, "Bob")
-            expect(page.locator("#toast")).to_contain_text("Ajouté", timeout=8000)
+            expect(page.locator("#toast")).to_contain_text("est inscrit(e)", timeout=8000)
             assert input_el.is_enabled() and button.is_enabled()
             count = server.query(
                 "from planning.models import Registration;"

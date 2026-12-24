@@ -1,0 +1,27 @@
+<div class="acting-bar" id="acting-bar">
+  <p id="acting-known" hidden>Vous êtes <strong id="acting-name"></strong></p>
+  <p id="acting-unknown" class="muted">Votre nom n'est demandé qu'une fois.</p>
+  <button type="button" class="btn-quiet" id="change-pseudo">Choisir mon nom</button>
+</div>
+<dialog class="modal-card" id="pseudo-modal" aria-labelledby="pseudo-modal-title">
+  <form id="pseudo-create-form" novalidate>
+    {% csrf_token %}
+    <h2 id="pseudo-modal-title">Qui êtes-vous&nbsp;?</h2>
+    <p class="muted">Ce téléphone ou cet ordinateur s'en souviendra. Aucun mot de passe.</p>
+    <label for="pseudo-new-name">Nom ou pseudo</label>
+    <input id="pseudo-new-name" name="name" maxlength="40" autocomplete="off" list="pseudo-names">
+    <datalist id="pseudo-names"></datalist>
+    <fieldset class="exp-choice">
+      <legend>Votre niveau <span class="muted">(facultatif)</span></legend>
+      <div class="exp-options">
+        <label class="exp-option"><input type="radio" name="experience_level" value="organizer"><span>Habitué(e)</span></label>
+        <label class="exp-option"><input type="radio" name="experience_level" value="beginner"><span>Débutant(e)</span></label>
+      </div>
+    </fieldset>
+    <p class="form-error" id="pseudo-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary">C'est moi</button>
+      <button type="button" class="btn" id="pseudo-close">Annuler</button>
+    </div>
+  </form>
+</dialog>

@@ -143,6 +143,20 @@ du pied de page. Versions publiées par tags Git annotés `vX.Y.Z` et journal
   date (PUT `/api/events/<id>/note/`, `events.set_public_note`, mêmes verrous
   que le type public, `expected_event_version` requis) ; `day_notes.js`
   préserve le brouillon local face à la synchronisation.
+- Depuis la version 0.4.0, l'identité du bénévole est retenue par l'appareil
+  (`static/js/identity.js`, `localStorage` `ath_pseudo`), jamais côté serveur :
+  ce n'est pas une authentification. Le niveau choisi n'est envoyé qu'à la
+  première inscription suivante, pour ne pas écraser une correction du Bureau.
+- Le planning public affiche une carte compacte par date ; les outils (type,
+  note, autre personne, retrait) apparaissent avec `data-editing` sur la ligne
+  (`static/js/row_actions.js`). `live_planning.js` remplace les lignes au repos
+  et ne modifie que finement celles en cours d'édition. Les vues Toutes /
+  À compléter / Mes dates sont filtrées côté client (`month_navigation.js`).
+- `POST /bureau/dates/<id>/` (`action=availability`) et la visibilité répondent
+  en JSON avec `Accept: application/json` : `{event, revision}`, y compris en
+  cas de conflit, pour réaligner la ligne (`static/js/bureau.js`).
+- Tests E2E : `TrackedPage` déplie tous les panneaux « Modifier » ; passer
+  `panels=False` pour tester l'affichage compact réel.
 - Les données des rapports sont centralisées dans `planning/reports.py`.
   Les exports Excel/imprimables du Bureau conservent toutes les dates et
   l'historique ; les données utilisateur Excel restent du texte, jamais des

@@ -91,13 +91,13 @@ class RegistrationAvailabilityTests(unittest.TestCase):
             expect(row.locator(".event-type-select")).not_to_have_value("", timeout=5000)
             empty_row = public.locator(f"#date-{e0}")
             empty_row.locator("input[name=name]").fill("Visiteur Deux")
-            empty_row.locator("button[type=submit]").click()
+            empty_row.locator(".name-registration-form button[type=submit]").click()
             expect(empty_row).to_contain_text("Visiteur Deux", timeout=8000)
             public.on("dialog", lambda d: d.accept())
             empty_row.locator(".remove-registration").first.click()
             expect(empty_row).not_to_contain_text("Visiteur Deux", timeout=8000)
             empty_row.locator("input[name=name]").fill("Visiteur Deux")
-            empty_row.locator("button[type=submit]").click()
+            empty_row.locator(".name-registration-form button[type=submit]").click()
             expect(empty_row).to_contain_text("Visiteur Deux", timeout=8000)
             bureau = TrackedPage(
                 browser.new_context(viewport={"width": 390, "height": 844}).new_page()
@@ -107,7 +107,6 @@ class RegistrationAvailabilityTests(unittest.TestCase):
             bureau.wait_for_url("**/bureau/periodes/*/")
             content = bureau.content()
             for text in (
-                "Fermée",
                 "Fermer les inscriptions",
                 "Ouvrir les inscriptions",
                 "Clôturer les inscriptions",

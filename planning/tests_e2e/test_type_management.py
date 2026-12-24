@@ -62,6 +62,7 @@ class TypeManagementE2ETests(unittest.TestCase):
                 check_no_horizontal_overflow(page)
 
                 # Suppression : mauvais code refusé, bon code supprime.
+                card.locator(".type-edit > summary").click()
                 card.get_by_role("link", name="Supprimer", exact=True).click()
                 expect(page.get_by_role("heading")).to_contain_text(
                     "Supprimer définitivement le type"

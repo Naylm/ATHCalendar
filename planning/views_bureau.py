@@ -4,7 +4,7 @@ from datetime import date
 from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
-from django.db.models import Count, Q
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -25,6 +25,7 @@ from .models import (
 )
 from .permissions import actor_for_request, bureau_page, is_bureau
 from .services import events as event_services
+from .services import organizers as organizer_services
 from .services import period_deletion, rate_limits
 from .services import periods as period_services
 from .services import registrations as registration_services
@@ -77,15 +78,7 @@ def bureau_logout(request):
 @bureau_page
 @require_GET
 def dashboard(request):
-    periods = list(Period.objects.annotate(event_count=Count("events")).order_by("start_date"))
-    for period in periods:
-        period.understaffed = sum(
-            1
-            for event in period.events.all()
-            if event.status == Event.Status.SCHEDULED
-            and event.registrations.filter(state=Registration.State.ACTIVE).count()
-            < event.min_organizers
-        )
+    periods = selectors.bureau_periods()
     return render(
         request,
         "bureau/dashboard.html",
@@ -93,25 +86,43 @@ def dashboard(request):
     )
 
 
+def _semester(year, half):
+    first = half == 1
+    return {
+        "label": f"Semestre {half} — {year}",
+        "start_date": date(year, 1 if first else 7, 1),
+        "end_date": date(year, 6, 30) if first else date(year, 12, 31),
+    }
+
+
+def _upcoming_semesters(today):
+    """Semestre en cours et les deux suivants, proposés en un clic."""
+    index = today.year * 2 + (today.month > 6)
+    return [
+        {"year": n // 2, "half": n % 2 + 1, **_semester(n // 2, n % 2 + 1)}
+        for n in range(index, index + 3)
+    ]
+
+
 @bureau_page
 @require_http_methods(["GET", "POST"])
 def period_create(request):
-    initial = {}
-    if request.method == "GET":
-        today = timezone.localdate()
-        semestre = request.GET.get("semestre")
-        if semestre == "1":
-            initial = {
-                "start_date": date(today.year, 1, 1),
-                "end_date": date(today.year, 6, 30),
-            }
-        elif semestre == "2":
-            initial = {
-                "start_date": date(today.year, 7, 1),
-                "end_date": date(today.year, 12, 31),
-            }
-    form = forms.PeriodCreateForm(request.POST or None, initial=initial or None)
+    initial = None
     preview = None
+    today = timezone.localdate()
+    semesters = _upcoming_semesters(today)
+    if request.method == "GET" and request.GET.get("semestre") in ("1", "2"):
+        year = request.GET.get("annee", "")
+        year = int(year) if year.isascii() and year.isdigit() and len(year) == 4 else today.year
+        try:
+            initial = _semester(year, int(request.GET["semestre"]))
+        except ValueError:
+            messages.error(request, "Année invalide.")
+        else:
+            preview = period_services.preview_period(
+                start_date=initial["start_date"], end_date=initial["end_date"]
+            )
+    form = forms.PeriodCreateForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         action = request.POST.get("action", "preview")
         preview = period_services.preview_period(
@@ -127,7 +138,7 @@ def period_create(request):
                 return render(
                     request,
                     "bureau/period_form.html",
-                    {"form": form, "preview": preview},
+                    {"form": form, "preview": preview, "semesters": semesters},
                 )
             try:
                 period_services.create_period(
@@ -139,6 +150,7 @@ def period_create(request):
                     selected_dates=form.cleaned_data["selected_dates"],
                     confirm_overlap=form.cleaned_data["confirm_overlap"],
                 )
+                messages.success(request, "Planning créé.")
                 return redirect("/bureau/")
             except Conflict as exc:
                 if exc.code == "overlap":
@@ -150,7 +162,7 @@ def period_create(request):
     return render(
         request,
         "bureau/period_form.html",
-        {"form": form, "preview": preview},
+        {"form": form, "preview": preview, "semesters": semesters},
     )
 
 
@@ -171,6 +183,7 @@ def _period_detail_context(
     except ValidationFailed:
         events = []
     eligible = set() if empty else {event.pk for event in _selection_candidates(period, staffing)}
+    selectors.mark_weekends(events)
     for event in events:
         event.payload = selectors.event_payload(event)
         event.selectable = event.pk in eligible
@@ -266,22 +279,49 @@ def _period_selection(request, period):
     return render(request, "bureau/period_detail.html", context)
 
 
+def _wants_json(request):
+    return "application/json" in request.headers.get("Accept", "")
+
+
+def _event_state(event):
+    return {
+        "id": str(event.pk),
+        "is_hidden": event.is_hidden,
+        "availability": event.availability,
+        "version": event.version,
+        "registrations_open": selectors.public_event_interactive(event),
+    }
+
+
+def _json_conflict(exc, event_id, period):
+    """Erreur métier accompagnée de l'état à jour, pour réaligner la ligne affichée."""
+    period.refresh_from_db()
+    body = {
+        "error": {"code": exc.code, "message": exc.message},
+        "revision": period.revision,
+    }
+    target = Event.objects.filter(pk=event_id, period=period).first()
+    if target is not None:
+        body["event"] = _event_state(target)
+    return JsonResponse(body, status=exc.status)
+
+
+def _form_error(form):
+    """Premier message d'erreur d'un formulaire, préfixé du libellé du champ."""
+    for name, errors in form.errors.items():
+        label = form.fields[name].label if name in form.fields else None
+        return f"{label} : {errors[0]}" if label else errors[0]
+    return "Formulaire invalide."
+
+
 def _date_visibility(request, period):
-    wants_json = "application/json" in request.headers.get("Accept", "")
+    wants_json = _wants_json(request)
     staffing = request.POST.get("staffing", "")
     if staffing not in selectors.BUREAU_MANAGEMENT_VALUES:
         staffing = "history" if period.is_archived else "all"
 
     def _redirect():
         return redirect(f"/bureau/periodes/{period.pk}/?staffing={staffing}")
-
-    def _event_state(event):
-        return {
-            "id": str(event.pk),
-            "is_hidden": event.is_hidden,
-            "version": event.version,
-            "registrations_open": selectors.public_event_interactive(event),
-        }
 
     form = forms.DateVisibilityForm(request.POST)
     if not form.is_valid():
@@ -307,16 +347,8 @@ def _date_visibility(request, period):
             expected_version=form.cleaned_data["expected_version"],
         )
     except ServiceError as exc:
-        period.refresh_from_db()
         if wants_json:
-            body = {
-                "error": {"code": exc.code, "message": exc.message},
-                "revision": period.revision,
-            }
-            target = Event.objects.filter(pk=form.cleaned_data["event_id"], period=period).first()
-            if target is not None:
-                body["event"] = _event_state(target)
-            return JsonResponse(body, status=exc.status)
+            return _json_conflict(exc, form.cleaned_data["event_id"], period)
         _flash_error(request, exc)
         return _redirect()
     period.refresh_from_db()
@@ -352,12 +384,18 @@ def period_detail(request, period_id):
                         start_date=form.cleaned_data["start_date"],
                         end_date=form.cleaned_data["end_date"],
                     )
+                    messages.success(request, "Période enregistrée.")
+                else:
+                    messages.error(request, _form_error(form))
             elif action == "set_active":
                 period_services.set_active(period.pk, actor=_bureau_actor(request))
+                messages.success(request, "Le planning public affiche maintenant cette période.")
             elif action == "archive":
                 period_services.archive(period.pk, actor=_bureau_actor(request))
+                messages.success(request, "Période archivée.")
             elif action == "reopen":
                 period_services.reopen(period.pk, actor=_bureau_actor(request))
+                messages.success(request, "Période rouverte.")
             elif action == "generate_missing":
                 try:
                     chosen = [
@@ -373,6 +411,7 @@ def period_detail(request, period_id):
                         actor=_bureau_actor(request),
                         selected_dates=chosen,
                     )
+                    messages.success(request, f"{len(chosen)} date(s) ajoutée(s).")
             elif action in ("close_all", "open_all"):
                 messages.info(request, "La fermeture des inscriptions est désactivée.")
         except ServiceError as exc:
@@ -551,8 +590,9 @@ def event_create(request, period_id):
                 min_organizers=form.cleaned_data["min_organizers"],
                 capacity=form.cleaned_data["capacity"],
             )
+            messages.success(request, "Date ajoutée.")
         else:
-            messages.error(request, "Formulaire de date invalide.")
+            messages.error(request, _form_error(form))
     except ServiceError as exc:
         _flash_error(request, exc)
     return redirect(f"/bureau/periodes/{period_id}/")
@@ -587,8 +627,9 @@ def event_edit(request, event_id):
                         min_organizers=form.cleaned_data["min_organizers"],
                         capacity=form.cleaned_data["capacity"],
                     )
-                    return redirect(f"/bureau/dates/{event.pk}/")
-                messages.error(request, "Formulaire invalide.")
+                    messages.success(request, "Date enregistrée.")
+                else:
+                    messages.error(request, _form_error(form))
             elif action == "availability":
                 availability_form = forms.AvailabilityForm(request.POST)
                 if not availability_form.is_valid():
@@ -598,13 +639,20 @@ def event_edit(request, event_id):
                     actor=_bureau_actor(request),
                     **availability_form.cleaned_data,
                 )
+                if _wants_json(request):
+                    event.refresh_from_db()
+                    return JsonResponse(
+                        {"event": _event_state(event), "revision": event.period.revision}
+                    )
                 messages.success(request, "Disponibilité de la date mise à jour.")
                 if request.POST.get("return_to_period") == "1":
                     return redirect(f"/bureau/periodes/{event.period_id}/")
             elif action == "cancel":
                 event_services.cancel_event(event.pk, actor=_bureau_actor(request))
+                messages.success(request, "Date annulée.")
             elif action == "restore":
                 event_services.restore_event(event.pk, actor=_bureau_actor(request))
+                messages.success(request, "Date rétablie.")
             elif action in ("open", "close"):
                 messages.info(request, "La fermeture des inscriptions est désactivée.")
             elif action in ("hide", "unhide"):
@@ -618,24 +666,37 @@ def event_edit(request, event_id):
                     is_hidden=action == "hide",
                     expected_version=expected,
                 )
+                messages.success(
+                    request, "Date masquée." if action == "hide" else "Date réaffichée."
+                )
             elif action == "registration":
                 reg_form = forms.BureauRegistrationForm(request.POST)
                 if reg_form.is_valid():
+                    actor = _bureau_actor(request)
+                    organizer_id = reg_form.cleaned_data["organizer"]
+                    if organizer_id is None:
+                        organizer_id = organizer_services.get_or_create_organizer(
+                            reg_form.cleaned_data["organizer_name"], actor=actor
+                        ).pk
                     registration_services.set_registration(
                         event.pk,
-                        reg_form.cleaned_data["organizer"],
+                        organizer_id,
                         reg_form.cleaned_data["state"],
-                        actor=_bureau_actor(request),
-                        note=reg_form.cleaned_data["note"],
+                        actor=actor,
+                        # Champ absent du formulaire : la note existante est conservée.
+                        note=reg_form.cleaned_data["note"] if "note" in request.POST else None,
                         experience_level=(
                             reg_form.cleaned_data["experience_level"] or None
                             if reg_form.cleaned_data["state"] == "active"
                             else None
                         ),
                     )
-            if action != "update":
-                return redirect(f"/bureau/dates/{event.pk}/")
+                    messages.success(request, "Inscriptions mises à jour.")
+                else:
+                    messages.error(request, _form_error(reg_form))
         except ServiceError as exc:
+            if action == "availability" and _wants_json(request):
+                return _json_conflict(exc, event.pk, event.period)
             _flash_error(request, exc)
         return redirect(f"/bureau/dates/{event.pk}/")
     event.refresh_from_db()

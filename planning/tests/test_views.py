@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import date, timedelta
 
@@ -42,7 +43,7 @@ class ViewSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "S1 test")
         self.assertContains(response, "name-registration-form")
-        self.assertContains(response, 'placeholder="Nom"')
+        self.assertContains(response, "Ajouter quelqu")
         self.assertContains(response, "event-type-select")
         self.assertRegex(
             response.content.decode(), r'<option\b[^>]*value=""[^>]*>À définir</option>'
@@ -81,13 +82,17 @@ class ViewSmokeTests(TestCase):
         self.assertNotContains(response, "Airsoft Team Heulinoise")
         self.assertNotContains(response, "planning-intro")
 
-    def test_no_identity_ui_on_home(self):
+    def test_identity_ui_on_home(self):
+        self._active_period()
         response = Client().get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "pseudo-modal")
-        self.assertNotContains(response, "registrations.js")
-        self.assertNotContains(response, "acting-bar")
-        self.assertNotContains(response, "mes-inscriptions")
+        self.assertContains(response, 'id="pseudo-modal"', count=1)
+        self.assertContains(response, "acting-bar")
+        self.assertContains(response, "js/identity.js")
+        self.assertContains(response, "js/row_actions.js")
+        for view in ("all", "needs", "mine"):
+            self.assertContains(response, f'<button type="button" data-view="{view}"')
+        self.assertNotContains(Client().get("/bureau/connexion/"), "pseudo-modal")
 
     def test_locked_event_has_no_form(self):
         self._active_period()
@@ -171,8 +176,10 @@ class ViewSmokeTests(TestCase):
         self.assertIn("Al&lt;i&gt;", content)
         self.assertNotIn("Al<i>", content)
         reg = needs.registrations.get(organizer=alice)
-        self.assertIn(f'class="remove-registration" data-organizer-id="{alice.pk}"', content)
-        self.assertIn(f'data-registration-version="{reg.version}"', content)
+        self.assertIn(
+            f'data-organizer-id="{alice.pk}" data-registration-version="{reg.version}"', content
+        )
+        self.assertIn('class="remove-registration"', content)
         self.assertIn("Retirer", content)
         locked_row = content.split(f'id="date-{locked.pk}"', 1)[1].split("</li>", 1)[0]
         self.assertNotIn("remove-registration", locked_row)
@@ -195,11 +202,9 @@ class ViewSmokeTests(TestCase):
         )
         self.assertNotRegex(response.content.decode(), r"<details\b[^>]*\bdata-month=")
         self.assertNotRegex(response.content.decode(), r"<summary\b[^>]*\bmonth-")
-        self.assertEqual(response.content.count(b'aria-labelledby="month-title">'), 1)
-        self.assertEqual(
-            response.content.count(b'aria-labelledby="month-title" hidden>'),
-            expected - 1,
-        )
+        sections = re.findall(r'<section class="month-group"[^>]*>', response.content.decode())
+        self.assertNotIn("hidden", sections[0])
+        self.assertTrue(all(section.endswith(" hidden>") for section in sections[1:]))
         self.assertContains(response, 'class="month-navigation"')
         self.assertContains(response, 'aria-label="Mois précédent"')
         self.assertContains(response, 'aria-label="Mois suivant"')
@@ -295,7 +300,7 @@ class ViewSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(
             response,
-            f'<img src="{static("PATCH_ATH.png")}" alt="" width="64" height="64">',
+            f'<img src="{static("PATCH_ATH.png")}" alt="" width="40" height="40">',
             html=True,
         )
 

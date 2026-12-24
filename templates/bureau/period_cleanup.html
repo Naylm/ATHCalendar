@@ -1,5 +1,6 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
+<a class="back-link" href="/bureau/periodes/{{ period.pk }}/">← {{ period.label }}</a>
 <h1>Trier les dates — {{ period.label }}</h1>
 <div class="card">
   <form method="get" class="inline-actions">

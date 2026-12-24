@@ -5,15 +5,21 @@
 
   function sendFor(organizerId, eventId, state, note,
                    expectedEventVersion, expectedVersion) {
+    var body = {
+      organizer_id: organizerId,
+      state: state,
+      note: note,
+      expected_event_version: expectedEventVersion,
+      expected_version: expectedVersion,
+    };
+    var level = state === "active" ? window.ath.pseudo.newLevel(organizerId) : null;
+    if (level) body.experience_level = level;
     return window.ath.apiFetch("/api/events/" + eventId + "/registration/", {
       method: "PUT",
-      body: JSON.stringify({
-        organizer_id: organizerId,
-        state: state,
-        note: note,
-        expected_event_version: expectedEventVersion,
-        expected_version: expectedVersion,
-      }),
+      body: JSON.stringify(body),
+    }).then(function (res) {
+      if (level) window.ath.pseudo.levelSaved();
+      return res;
     });
   }
 

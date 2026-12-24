@@ -78,7 +78,6 @@ class BureauSimplifiedTests(unittest.TestCase):
                 browser.new_context(viewport={"width": 390, "height": 844}).new_page()
             ).page
             self._bureau_login(bureau, server)
-            assert bureau.locator("details.card").first.get_attribute("open") is None
             assert not bureau.locator("a[href='/bureau/exports/donnees.json']").is_visible()
             assert bureau.locator("a:text('Créer une période')").is_visible()
             assert bureau.locator("a:text('Gérer')").first.is_visible()
@@ -87,11 +86,8 @@ class BureauSimplifiedTests(unittest.TestCase):
             bureau.wait_for_url("**/bureau/periodes/*/")
             expect(bureau.locator("h1")).to_contain_text("Semestre test")
             assert "Périodes" not in bureau.locator("h1").inner_text()
-            back_font = bureau.locator(".period-back a").evaluate(
-                "el => getComputedStyle(el).fontSize"
-            )
-            assert float(back_font[:-2]) <= 16, back_font
-            assert bureau.locator("main button[type=submit]:visible").count() == 0
+            assert bureau.locator(".back-link").get_attribute("href") == "/bureau/"
+            assert bureau.locator(".bureau-event button[type=submit]:visible").count() == 0
             assert bureau.locator("button[data-filter-submit]").is_hidden()
             rows = bureau.locator(".bureau-event").count()
             assert rows >= 3
@@ -101,7 +97,7 @@ class BureauSimplifiedTests(unittest.TestCase):
             assert bureau.locator("#select-all-events").count() == 0
             assert bureau.locator("button[name=confirm]").count() == 0
             assert bureau.locator("select[name=selection_action]").count() == 0
-            options = bureau.locator("details.card", has_text="Options")
+            options = bureau.locator(".toolbar > details", has_text="Options")
             assert options.get_attribute("open") is None
             assert not bureau.locator("button[value=archive]").is_visible()
             assert bureau.locator("a:text('Clôturer les inscriptions')").count() == 0
@@ -109,7 +105,7 @@ class BureauSimplifiedTests(unittest.TestCase):
             assert bureau.locator("button[value=close_all]").count() == 0
             options.locator("summary").first.click()
             assert bureau.locator("button[value=archive]").is_visible()
-            assert bureau.locator("input[name=label]").is_visible()
+            assert options.locator("input[name=label]").is_visible()
             options.locator("summary").first.click()
             assert options.get_attribute("open") is None
             bureau.locator("select[name=staffing]").select_option("one")

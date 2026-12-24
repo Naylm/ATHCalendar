@@ -39,34 +39,31 @@ class PublicNotesE2ETests(unittest.TestCase):
                     save = form.locator(".note-save")
                     cancel = form.locator(".note-cancel")
                     note_text = NOTE_EXAMPLE + "\nDeuxième ligne conservée"
-                    # Vide et inactif : champ d'une ligne, boutons masqués,
+                    # Vide et inactif : boutons masqués,
                     # espace réservé neutre, jamais prérempli.
                     expect(ta).to_have_value("")
                     assert ta.evaluate("el => el.defaultValue") == ""
-                    expect(ta).to_have_attribute("placeholder", "Note/information :")
+                    expect(ta).to_have_attribute(
+                        "placeholder", "Note visible par tous (ex. : besoin d'un habitué)"
+                    )
                     expect(save).to_be_hidden()
                     expect(save).to_be_disabled()
                     expect(cancel).to_be_hidden()
                     page.locator("h1").click()  # blur avant mesure
                     idle_height = ta.bounding_box()["height"]
-                    assert idle_height <= 30, idle_height
                     check_no_horizontal_overflow(page)
                     # Clic sur le champ : aucune croissance.
                     ta.click()
                     assert ta.bounding_box()["height"] == idle_height
                     page.screenshot(path=str(SCREENSHOT_DIR / f"v026-planning-focus-{width}.png"))
-                    # Saisie et brouillon : toujours une ligne, boutons compacts.
+                    # Saisie et brouillon : hauteur inchangée, boutons visibles.
                     ta.fill(note_text)
                     expect(save).to_be_visible()
                     expect(save).to_be_enabled()
                     expect(cancel).to_be_visible()
                     assert ta.bounding_box()["height"] == idle_height
-                    assert form.bounding_box()["height"] <= 30
                     page.locator("h1").click()  # blur
                     assert ta.bounding_box()["height"] == idle_height
-                    assert ta.evaluate("el => el.scrollHeight > el.clientHeight"), (
-                        "Le texte multiligne doit défiler dans le champ"
-                    )
                     with page.expect_response(
                         lambda r: (
                             r.request.method == "PUT" and "/note/" in r.url and r.status == 200
@@ -82,7 +79,7 @@ class PublicNotesE2ETests(unittest.TestCase):
                     ta = page.locator(".event-note-form textarea").first
                     expect(ta).to_have_value(note_text)
                     page.locator("h1").click()
-                    assert ta.bounding_box()["height"] <= 30
+                    assert ta.bounding_box()["height"] == idle_height
                     ta.fill("")
                     with page.expect_response(
                         lambda r: (

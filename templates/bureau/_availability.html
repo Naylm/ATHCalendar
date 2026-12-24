@@ -1,10 +1,10 @@
-<form method="post" action="/bureau/dates/{{ event.pk }}/" class="availability-form">
+<form method="post" action="/bureau/dates/{{ event.pk }}/" class="availability-form"{% if return_to_period %} data-autosave{% endif %}>
   {% csrf_token %}
   <input type="hidden" name="action" value="availability">
   <input type="hidden" name="expected_version" value="{{ event.version }}">
   {% if return_to_period %}<input type="hidden" name="return_to_period" value="1">{% endif %}
-  <label for="availability-{{ event.pk }}">Inscriptions</label>
-  <select id="availability-{{ event.pk }}" name="availability"{% if event.period.is_archived %} disabled{% endif %}>
+  <label for="availability-{{ event.pk }}"{% if return_to_period %} class="sr-only"{% endif %}>{% if return_to_period %}Inscriptions du {{ event.date|date:'l j F Y' }}{% else %}Cette date est{% endif %}</label>
+  <select id="availability-{{ event.pk }}" name="availability" data-state="{{ event.availability }}"{% if event.period.is_archived %} disabled{% endif %}>
     {% for value, label in event_availability_choices %}
     <option value="{{ value }}"{% if event.availability == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}

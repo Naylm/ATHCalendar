@@ -1,20 +1,21 @@
 {% extends "bureau/base_bureau.html" %}
 {% block bureau_content %}
+<a class="back-link" href="/bureau/">← Périodes</a>
 <h1>Nouvelle période</h1>
 <div class="filters">
-  <a class="chip" href="?semestre=1">Semestre 1 (année courante)</a>
-  <a class="chip" href="?semestre=2">Semestre 2 (année courante)</a>
+  {% for s in semesters %}
+  <a class="chip{% if form.start_date.value == s.start_date and form.end_date.value == s.end_date %} active{% endif %}" href="?semestre={{ s.half }}&annee={{ s.year }}">{{ s.label }}</a>
+  {% endfor %}
 </div>
 <form method="post" class="card">
   {% csrf_token %}
   {% if preview %}<input type="hidden" name="previewed" value="1">{% endif %}
   {{ form.non_field_errors }}
-  {{ form.label.errors }}
-  <p><label for="id_label">Libellé</label>{{ form.label }}</p>
-  {{ form.start_date.errors }}
-  <p><label for="id_start_date">Début</label>{{ form.start_date }}</p>
-  {{ form.end_date.errors }}
-  <p><label for="id_end_date">Fin</label>{{ form.end_date }}</p>
+  <div class="fields">
+    <div><label for="id_label">Libellé</label>{{ form.label }}{{ form.label.errors }}</div>
+    <div><label for="id_start_date">Début</label>{{ form.start_date }}{{ form.start_date.errors }}</div>
+    <div><label for="id_end_date">Fin</label>{{ form.end_date }}{{ form.end_date.errors }}</div>
+  </div>
   {{ form.creation_key.errors }}
   {{ form.selected_dates.errors }}
   {{ form.previewed.errors }}
@@ -32,14 +33,18 @@
   </fieldset>
   {% endif %}
   <div class="actions">
-    <button type="submit" name="action" value="preview" class="btn">Prévisualiser les week-ends</button>
+    {% if preview %}
     <button type="submit" name="action" value="create" class="btn btn-primary">Créer le planning</button>
+    <button type="submit" name="action" value="preview" class="btn">Actualiser les week-ends</button>
+    {% else %}
+    <button type="submit" name="action" value="preview" class="btn btn-primary">Voir les week-ends</button>
+    {% endif %}
   </div>
 </form>
 {% if preview %}
 <section class="card">
-  <h2>Aperçu : {{ preview.total }} dates de week-end</h2>
-  <p class="muted">Décochez les dates de week-end à ne pas créer, puis validez. Des dates en semaine pourront être ajoutées ensuite.</p>
+  <h2>{{ preview.total }} dates de week-end</h2>
+  <p class="muted">Décochez celles à ne pas créer. Les dates en semaine s'ajoutent ensuite.</p>
   <ul class="preview-list" id="preview-list">
     {% for day in preview.dates %}
     <li><label><input type="checkbox" class="preview-check" value="{{ day|date:'Y-m-d' }}" checked> {{ day|date:'l j F Y' }}</label></li>

@@ -26,8 +26,8 @@ class TypeGuideTests(TestCase):
 
     def test_seeded_definitions_in_single_closed_guide(self):
         response = self.client.get(self.url)
-        self.assertContains(response, '<details class="type-guide" id="type-guide">', count=1)
-        self.assertNotContains(response, '<details class="type-guide" id="type-guide" open')
+        self.assertContains(response, 'id="type-guide"', count=1)
+        self.assertNotRegex(response.content.decode(), r'<details class="type-guide"[^>]*\bopen\b')
         self.assertContains(response, "Parties ouvertes à tous", count=1)
         self.assertContains(response, "Parties plus scénarisées et élaborées", count=1)
 

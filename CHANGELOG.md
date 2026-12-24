@@ -14,6 +14,8 @@ Pour les bénévoles :
 - Trois vues : « Toutes », « À compléter » et « Mes dates ».
 - Le changement de mois par glissement du doigt n'est plus interrompu par le
   défilement du navigateur.
+- Les messages de confirmation ne bloquent plus les appuis sur ce qu'ils
+  recouvrent.
 
 Pour le Bureau :
 

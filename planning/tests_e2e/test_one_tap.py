@@ -69,6 +69,8 @@ class OneTapTests(unittest.TestCase):
             expect(row.locator(".organizer-name.is-me")).to_contain_text("Nadia")
             expect(row.locator(".exp-badge.exp-beginner")).to_be_visible()
             expect(row.locator(".join-btn")).to_have_text("Me retirer")
+            # Le message de confirmation laisse passer les appuis.
+            expect(page.locator("#toast")).to_have_css("pointer-events", "none")
             # Après rechargement, un seul appui suffit pour une autre date.
             page.reload()
             with expect_ok_response(page, "PUT", "/registration/"):

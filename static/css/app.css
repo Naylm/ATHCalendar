@@ -310,6 +310,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
   transform: translateX(-50%);
+  pointer-events: none; /* ne bloque jamais un appui sur ce qu'il recouvre */
 }
 .toast.error { color: #fff; background: var(--danger); }
 
